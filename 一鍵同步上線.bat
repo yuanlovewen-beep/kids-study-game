@@ -1,0 +1,33 @@
+@echo off
+chcp 65001 >nul
+title 萌寵星願學園 - 一鍵同步到 GitHub 與 Netlify
+cd /d "%~dp0"
+set "PATH=%PATH%;C:\Program Files\Git\cmd;C:\Program Files\GitHub CLI"
+
+echo ==================================================
+echo   🚀 正在檢查變更並同步至 GitHub / Netlify...
+echo ==================================================
+git status -s
+git add .
+git diff --cached --quiet
+if %errorlevel%==0 (
+  echo.
+  echo ✨ 目前沒有新的檔案修改，線上已經是最新版囉！
+  pause
+  exit /b 0
+)
+
+for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HH:mm"') do set NOW=%%i
+git commit -m "更新萌寵星願學園 (%NOW%)"
+git push
+
+if %errorlevel%==0 (
+  echo.
+  echo ==================================================
+  echo   ✅ 同步成功！Netlify 約 10 秒後就會自動更新上線！
+  echo ==================================================
+) else (
+  echo.
+  echo ❌ 推送失敗，請確認網路連線或 GitHub 登入狀態。
+)
+pause

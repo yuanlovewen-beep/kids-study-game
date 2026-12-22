@@ -1,0 +1,6 @@
+# 系統暫存檔與本機開發工具
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+node_modules/

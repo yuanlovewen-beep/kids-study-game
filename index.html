@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>萌寵星願學園 ✨ 國小 1~6 年級互動複習遊戲</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <meta name="theme-color" content="#ff8ec6" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="萌寵學園" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@500;700;900&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- 背景浮動粉彩雲朵與星星裝飾 -->
+  <div class="bg-decor" aria-hidden="true">
+    <div class="cloud cloud-1"></div>
+    <div class="cloud cloud-2"></div>
+    <div class="cloud cloud-3"></div>
+    <div class="sparkle s-1">✦</div>
+    <div class="sparkle s-2">♡</div>
+    <div class="sparkle s-3">★</div>
+    <div class="sparkle s-4">✿</div>
+  </div>
+
+  <!-- 頂部狀態列 -->
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <div class="brand" id="btn-logo-home" title="回到萌寵小屋">
+        <div class="brand-badge">🐾</div>
+        <div class="brand-text">
+          <span class="brand-title">萌寵星願學園</span>
+          <span class="brand-sub">國小 1~6 年級快樂複習</span>
+        </div>
+      </div>
+
+      <button class="profile-pill" id="btn-switch-profile" title="切換或新增小朋友檔案">
+        <span class="profile-avatar-mini" id="header-pet-mini">🐰</span>
+        <div class="profile-meta">
+          <span class="profile-name" id="header-child-name">小星</span>
+          <span class="profile-grade" id="header-child-grade">3年級 · Lv.1</span>
+        </div>
+        <span class="pill-caret">▾</span>
+      </button>
+
+      <div class="stats-strip">
+        <div class="stat-pill coin-pill" title="星星幣（答題與簽到獲得）">
+          <span class="stat-ico">⭐</span>
+          <span id="stat-coins">0</span>
+        </div>
+        <div class="stat-pill streak-pill" title="連續登入天數">
+          <span class="stat-ico">🔥</span>
+          <span id="stat-streak">0</span>
+        </div>
+        <div class="stat-pill shield-pill" title="防斷簽魔法護盾">
+          <span class="stat-ico">🛡️</span>
+          <span id="stat-shields">1</span>
+        </div>
+        <button class="checkin-btn" id="btn-open-checkin" title="每日登入獎勵">
+          <span>🎁 簽到</span>
+          <span class="red-dot hidden" id="checkin-dot"></span>
+        </button>
+      </div>
+
+      <div class="utility-btns">
+        <button class="icon-pill eyecare-pill" id="btn-eyecare-status" title="護眼倒數計時">
+          <span>👀</span>
+          <span id="eyecare-timer-text">20:00</span>
+        </button>
+        <button class="icon-btn" id="btn-toggle-sfx" title="音效開關">🔊</button>
+        <button class="icon-btn" id="btn-toggle-bgm" title="背景輕音樂開關">🎵</button>
+        <button class="icon-btn" id="btn-install-app" title="加到手機桌面變成專屬 App 圖示">📱</button>
+        <button class="parent-btn" id="btn-open-parent" title="家長專區">🔒 家長</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主要分頁導覽列 -->
+  <nav class="main-nav" aria-label="主要功能選單">
+    <button class="nav-tab active" data-tab="home">
+      <span class="nav-ico">🏠</span>
+      <span class="nav-label">萌寵小屋</span>
+    </button>
+    <button class="nav-tab" data-tab="learn">
+      <span class="nav-ico">🗺️</span>
+      <span class="nav-label">課程冒險</span>
+      <span class="nav-badge hidden" id="nav-mistakes-badge">0</span>
+    </button>
+    <button class="nav-tab" data-tab="shop">
+      <span class="nav-ico">🎀</span>
+      <span class="nav-label">換裝與商城</span>
+    </button>
+    <button class="nav-tab" data-tab="album">
+      <span class="nav-ico">🏆</span>
+      <span class="nav-label">萌寵圖鑑</span>
+    </button>
+  </nav>
+
+  <!-- 主內容區 -->
+  <main class="app-main" id="app-main">
+    <!-- ========== 頁面 1：萌寵小屋 ========== -->
+    <section class="tab-panel active" id="panel-home">
+      <div class="home-grid">
+        <!-- 左側：溫馨小屋互動舞台 -->
+        <div class="card room-card">
+          <div class="room-header">
+            <div class="pet-title-box">
+              <h2 id="home-pet-name">雲寶</h2>
+              <span class="pet-level-badge" id="home-pet-level">Lv.1 萌芽小夥伴</span>
+            </div>
+            <div class="pet-mood-pill" id="home-pet-mood">💖 好開心 100%</div>
+          </div>
+
+          <!-- 互動小屋場景 + 動態 SVG 萌寵 -->
+          <div class="room-stage" id="home-room-stage">
+            <div class="room-bg-layer" id="room-bg-layer"></div>
+            <div class="pet-speech-bubble" id="pet-speech-bubble">早安！今天一起去星星冒險吧 ✨</div>
+            <button class="pet-interactive-wrap" id="btn-pet-interact" title="點我摸摸萌寵！">
+              <div id="home-pet-svg"></div>
+            </button>
+            <div class="floating-hearts" id="floating-hearts"></div>
+          </div>
+
+          <!-- 經驗值進度條 -->
+          <div class="xp-bar-wrap">
+            <div class="xp-meta">
+              <span>✨ 成長經驗值</span>
+              <span id="home-xp-text">0 / 100 XP</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill pink-grad" id="home-xp-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- 萌寵互動操作按鈕 -->
+          <div class="pet-actions">
+            <button class="jelly-btn pink" id="btn-pet-stroke">
+              <span>🤚 摸摸牠</span>
+              <small>免費 +心情</small>
+            </button>
+            <button class="jelly-btn peach" id="btn-pet-feed">
+              <span>🍓 餵點心</span>
+              <small id="home-food-count">庫存 3</small>
+            </button>
+            <button class="jelly-btn mint" id="btn-quick-dress">
+              <span>🎀 去換裝</span>
+              <small>飾品與小屋</small>
+            </button>
+            <button class="jelly-btn sky" id="btn-quick-adventure">
+              <span>🚀 開始複習</span>
+              <small>賺星星幣！</small>
+            </button>
+          </div>
+        </div>
+
+        <!-- 右側：星願目標 + 每週寶箱 + 每日階梯任務 + 夥伴切換 -->
+        <div class="home-side-col">
+          <!-- 🌟 我的星願目標進度條 -->
+          <div class="card wish-card" id="home-wish-card">
+            <div class="card-title-row" style="margin-bottom:8px">
+              <h3>🌟 我的星願夢想目標</h3>
+              <button class="text-link" id="btn-change-wish">更換目標</button>
+            </div>
+            <div class="wish-body" id="home-wish-body"></div>
+          </div>
+
+          <!-- 7日簽到提示條 -->
+          <div class="card checkin-banner" id="home-checkin-banner">
+            <div class="checkin-banner-left">
+              <div class="checkin-icon-big">🎁</div>
+              <div>
+                <h3>每日登入星願禮</h3>
+                <p id="home-checkin-desc">連續簽到第 7 天送夢幻稀有扭蛋！</p>
+              </div>
+            </div>
+            <button class="jelly-btn yellow sm" id="btn-banner-checkin">領取獎勵</button>
+          </div>
+
+          <!-- 📦 每週星願大寶箱里程碑 -->
+          <div class="card weekly-card">
+            <div class="card-title-row" style="margin-bottom:8px">
+              <h3>📦 本週星願大寶箱</h3>
+              <span class="pill-soft" id="weekly-correct-count">本週已答對 0 題</span>
+            </div>
+            <div class="progress-track" style="margin-bottom:10px">
+              <div class="progress-fill mint-grad" id="weekly-progress-fill" style="width:0%"></div>
+            </div>
+            <div class="weekly-chests-row" id="home-weekly-chests"></div>
+          </div>
+
+          <!-- 今日階梯小任務 + 黃金大寶箱 -->
+          <div class="card quests-card">
+            <div class="card-title-row">
+              <h3>📋 今日階梯任務鏈</h3>
+              <span class="pill-soft" id="quests-done-count">0 / 6</span>
+            </div>
+            <div class="gold-chest-box" id="home-gold-chest"></div>
+            <div class="quests-list" id="home-quests-list"></div>
+          </div>
+
+          <!-- 快速切換我的動物夥伴 -->
+          <div class="card companions-card">
+            <div class="card-title-row">
+              <h3>🐾 切換陪伴萌寵</h3>
+              <span class="pill-soft" id="pets-unlocked-count">1 / 6</span>
+            </div>
+            <div class="companions-mini-grid" id="home-companions-grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 頁面 2：課程冒險 ========== -->
+    <section class="tab-panel" id="panel-learn">
+      <div class="card learn-header-card">
+        <div class="learn-top-row">
+          <div>
+            <h2>🗺️ 選擇年級與冒險科目</h2>
+            <p class="muted-text" id="learn-curriculum-hint">依據 108 課綱貼心分齡：1–2 年級提供生活科與大字體模式，3–6 年級分設自然與社會科。</p>
+          </div>
+          <label class="toggle-chip" title="開啟後放大題目字體，更適合低年級閱讀">
+            <input type="checkbox" id="chk-junior-mode" />
+            <span>🔍 低年級大字模式</span>
+          </label>
+        </div>
+
+        <!-- 1~6 年級選擇器 -->
+        <div class="grade-selector" id="grade-selector">
+          <button class="grade-btn" data-grade="1">一年級</button>
+          <button class="grade-btn" data-grade="2">二年級</button>
+          <button class="grade-btn" data-grade="3">三年級</button>
+          <button class="grade-btn" data-grade="4">四年級</button>
+          <button class="grade-btn" data-grade="5">五年級</button>
+          <button class="grade-btn" data-grade="6">六年級</button>
+        </div>
+      </div>
+
+      <!-- 特別挑戰模式（錯題特訓營 & 連連看 & 數學無限練） -->
+      <div class="special-modes-row">
+        <button class="special-card mistakes-card" id="btn-start-mistakes">
+          <div class="special-ico">🩹</div>
+          <div class="special-info">
+            <h4>錯題特訓營 <span class="count-pill" id="learn-mistakes-count">0 題</span></h4>
+            <p>把答錯的題目重新答對，修復愛心再賺加倍星星！</p>
+          </div>
+          <span class="special-arrow">▶</span>
+        </button>
+
+        <button class="special-card math-endless-card" id="btn-start-math-gen">
+          <div class="special-ico">🧮</div>
+          <div class="special-info">
+            <h4>數學動態出題挑戰</h4>
+            <p id="math-gen-desc">無限圖形算術、時鐘、分數與應用題練習！</p>
+          </div>
+          <span class="special-arrow">▶</span>
+        </button>
+
+        <button class="special-card match-game-card" id="btn-start-matching">
+          <div class="special-ico">🧩</div>
+          <div class="special-info">
+            <h4>萌寵知識連連看</h4>
+            <p>配對成語、英單、公式與常識卡片，好玩又好記！</p>
+          </div>
+          <span class="special-arrow">▶</span>
+        </button>
+      </div>
+
+      <!-- 科目卡片網格 -->
+      <div class="subjects-grid" id="subjects-grid"></div>
+    </section>
+
+    <!-- ========== 頁面 3：換裝與商城 ========== -->
+    <section class="tab-panel" id="panel-shop">
+      <div class="shop-layout">
+        <!-- 左側即時預覽卡 -->
+        <div class="card shop-preview-card">
+          <h3>✨ 換裝與小屋預覽</h3>
+          <div class="shop-preview-stage" id="shop-preview-stage">
+            <div class="room-bg-layer" id="shop-room-preview"></div>
+            <div class="shop-pet-wrap" id="shop-pet-preview"></div>
+          </div>
+          <div class="shop-balance-row">
+            <span>目前持有：</span>
+            <strong class="coin-big">⭐ <span id="shop-coins-display">0</span></strong>
+            <span class="pill-soft">🎟️ 扭蛋券 <b id="shop-tickets-display">0</b></span>
+          </div>
+          <button class="jelly-btn lavender full-w" id="btn-strip-accessories">✨ 一鍵卸下所有飾品</button>
+        </div>
+
+        <!-- 右側商城分頁內容 -->
+        <div class="card shop-catalog-card">
+          <div class="sub-tabs" id="shop-sub-tabs">
+            <button class="sub-tab active" data-shop="accessories">🎀 萌寵飾品</button>
+            <button class="sub-tab" data-shop="room">🏡 小屋佈置</button>
+            <button class="sub-tab" data-shop="consumables">🍓 飼料護盾</button>
+            <button class="sub-tab" data-shop="gacha">🎡 夢幻扭蛋</button>
+            <button class="sub-tab" data-shop="coupons">🎫 現實兌換券</button>
+          </div>
+
+          <div class="shop-content" id="shop-content"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 頁面 4：萌寵圖鑑與成就 ========== -->
+    <section class="tab-panel" id="panel-album">
+      <div class="card">
+        <div class="card-title-row">
+          <h2>🐾 萌寵小夥伴圖鑑（6 隻三麗鷗風原創夥伴）</h2>
+          <span class="pill-soft">答題累積星星幣或升級即可解鎖！</span>
+        </div>
+        <div class="pets-album-grid" id="album-pets-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title-row">
+          <h2>🏅 星願成就勳章</h2>
+          <span class="pill-soft" id="album-badges-count">0 / 10</span>
+        </div>
+        <div class="badges-grid" id="album-badges-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========== 全螢幕答題冒險舞台 ========== -->
+  <div class="quiz-overlay hidden" id="quiz-overlay">
+    <div class="quiz-shell">
+      <div class="quiz-topbar">
+        <button class="jelly-btn soft sm" id="btn-quiz-exit">✕ 返回</button>
+        <div class="quiz-progress-wrap">
+          <div class="quiz-progress-dots" id="quiz-progress-dots"></div>
+          <span class="quiz-progress-label" id="quiz-progress-label">第 1 / 5 題</span>
+        </div>
+        <div class="quiz-live-stats">
+          <span class="combo-badge hidden" id="quiz-combo-badge">🔥 2 連擊!</span>
+          <span class="stat-pill coin-pill sm">⭐ <b id="quiz-earned-coins">0</b></span>
+          <button class="jelly-btn sky sm" id="btn-quiz-speak" title="語音唸出題目">🔊 唸題目</button>
+        </div>
+      </div>
+
+      <!-- 選擇題 / 是非題 / 互動圖形題介面 -->
+      <div class="quiz-body" id="quiz-question-body">
+        <div class="quiz-mascot-col">
+          <div class="quiz-speech" id="quiz-pet-speech">加油！你可以的～ 🌟</div>
+          <div class="quiz-pet-stage" id="quiz-pet-svg"></div>
+        </div>
+
+        <div class="quiz-card-col">
+          <!-- ☁️ 萌寵魔法對戰瞌睡烏雲怪血條 -->
+          <div class="battle-strip" id="battle-strip">
+            <div class="battle-info">
+              <div class="battle-name-row">
+                <strong id="monster-name">☁️ 瞌睡烏雲怪</strong>
+                <span class="pill-soft" id="monster-hp-text">體力 5 / 5</span>
+              </div>
+              <div class="hp-track">
+                <div class="hp-fill" id="monster-hp-fill" style="width:100%"></div>
+              </div>
+              <small class="muted-text" id="battle-tip">每答對 1 題，萌寵就會施放星星魔法打退烏雲怪！✨</small>
+            </div>
+            <div class="monster-stage" id="monster-svg"></div>
+          </div>
+
+          <div class="quiz-card">
+            <div class="quiz-tags">
+              <span class="tag-pill subject" id="quiz-subject-tag">數學</span>
+              <span class="tag-pill grade" id="quiz-grade-tag">三年級</span>
+              <span class="tag-pill unit" id="quiz-unit-tag">九九乘法</span>
+            </div>
+
+            <h2 class="quiz-prompt" id="quiz-prompt">題目載入中...</h2>
+
+            <!-- 互動圖形輔助區（水果計數 / 時鐘 / 分數圖 / 幾何圖） -->
+            <div class="quiz-visual hidden" id="quiz-visual"></div>
+
+            <!-- 選項按鈕區 -->
+            <div class="quiz-options" id="quiz-options"></div>
+
+            <!-- 即時解析與下一題回饋區 -->
+            <div class="quiz-feedback hidden" id="quiz-feedback">
+              <div class="feedback-badge" id="feedback-badge">🎉 答對了！+15 星星幣</div>
+              <p class="feedback-explain" id="feedback-explain"></p>
+              <button class="jelly-btn pink lg" id="btn-quiz-next">下一題 ➜</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 連連看配對挑戰介面 -->
+      <div class="quiz-body matching-body hidden" id="quiz-matching-body">
+        <div class="matching-header">
+          <h2 id="matching-title">🧩 點選左邊與右邊相符的配對卡片！</h2>
+          <p class="muted-text" id="matching-subtitle">全部配對成功就能獲得滿滿星星幣與經驗值喔！</p>
+        </div>
+        <div class="matching-board">
+          <div class="matching-col" id="matching-left-col"></div>
+          <div class="matching-col" id="matching-right-col"></div>
+        </div>
+      </div>
+
+      <!-- 關卡結算畫面 -->
+      <div class="quiz-result hidden" id="quiz-result">
+        <div class="result-card">
+          <div class="result-stars" id="result-stars">⭐⭐⭐</div>
+          <div class="result-pet" id="result-pet-svg"></div>
+          <h2 id="result-title">太棒了！冒險大成功！</h2>
+          <p class="result-sub" id="result-subtitle">你答對了 5 / 5 題，萌寵超以你為榮！</p>
+          <div class="result-rewards">
+            <div class="reward-box">
+              <span>獲得星星幣</span>
+              <strong id="result-coins">+80 ⭐</strong>
+            </div>
+            <div class="reward-box">
+              <span>獲得經驗值</span>
+              <strong id="result-xp">+60 XP</strong>
+            </div>
+            <div class="reward-box">
+              <span>最高連擊</span>
+              <strong id="result-combo">5 🔥</strong>
+            </div>
+          </div>
+          <!-- 🎁 神秘驚喜掉落展示區 -->
+          <div class="surprise-drop-box hidden" id="result-surprise-box"></div>
+          <div class="result-actions">
+            <button class="jelly-btn pink lg" id="btn-result-again">🔄 再挑戰一次</button>
+            <button class="jelly-btn mint lg" id="btn-result-home">🏠 回小屋照顧萌寵</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 彈窗：7 日登入簽到獎勵 ========== -->
+  <div class="modal-backdrop hidden" id="modal-checkin">
+    <div class="modal-card wide">
+      <button class="modal-close" data-close="modal-checkin">✕</button>
+      <div class="modal-header-center">
+        <h2>🎁 7 天星願登入獎勵</h2>
+        <p class="muted-text">每天來複習一下，連續登入第 7 天可獲得<strong>夢幻扭蛋券</strong>！</p>
+        <div class="streak-banner">
+          <span>🔥 目前連續登入：<b id="checkin-streak-num">0</b> 天</span>
+          <span>🛡️ 防斷簽護盾：<b id="checkin-shield-num">1</b> 個</span>
+        </div>
+      </div>
+      <div class="checkin-grid" id="checkin-days-grid"></div>
+      <div class="modal-footer-center">
+        <button class="jelly-btn pink lg" id="btn-claim-checkin">✨ 領取今日登入禮物！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 彈窗：切換／新增小朋友檔案 ========== -->
+  <div class="modal-backdrop hidden" id="modal-profile">
+    <div class="modal-card">
+      <button class="modal-close" data-close="modal-profile">✕</button>
+      <h2>👧👦 選擇或新增小朋友檔案</h2>
+      <p class="muted-text">同一台平板或電腦可以幫家裡每位小朋友建立獨立的萌寵與學習進度。</p>
+      <div class="profiles-list" id="profiles-list"></div>
+      <hr class="soft-hr" />
+      <h3>➕ 新增小朋友</h3>
+      <form class="add-profile-form" id="form-add-profile">
+        <input type="text" id="new-profile-name" placeholder="輸入暱稱（例如：小花、阿寶）" maxlength="12" required />
+        <select id="new-profile-grade">
+          <option value="1">國小一年級</option>
+          <option value="2">國小二年級</option>
+          <option value="3" selected>國小三年級</option>
+          <option value="4">國小四年級</option>
+          <option value="5">國小五年級</option>
+          <option value="6">國小六年級</option>
+        </select>
+        <button type="submit" class="jelly-btn pink">建立檔案</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========== 彈窗：扭蛋驚喜結果 ========== -->
+  <div class="modal-backdrop hidden" id="modal-gacha">
+    <div class="modal-card center-card">
+      <button class="modal-close" data-close="modal-gacha">✕</button>
+      <div class="gacha-capsule" id="gacha-capsule-anim">🔮</div>
+      <h2 id="gacha-result-title">扭蛋轉動中...</h2>
+      <p id="gacha-result-desc" class="muted-text">看看抽到了什麼可愛寶貝！</p>
+      <button class="jelly-btn pink" data-close="modal-gacha">太棒了！收進背包</button>
+    </div>
+  </div>
+
+  <!-- ========== 彈窗：護眼休息提醒 ========== -->
+  <div class="modal-backdrop hidden" id="modal-eyecare">
+    <div class="modal-card center-card eyecare-card">
+      <div class="eyecare-pet" id="eyecare-pet-svg"></div>
+      <h2>👀 萌寵護眼小提醒！</h2>
+      <p id="eyecare-msg">你已經認真複習一陣子囉！現在站起來伸個懶腰、看看遠方綠色植物，讓眼睛休息一下吧 🌿</p>
+      <div class="eyecare-countdown" id="eyecare-rest-countdown">建議休息倒數：15 秒</div>
+      <div class="modal-footer-center">
+        <button class="jelly-btn mint lg" id="btn-eyecare-done">我休息好了，繼續學習！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 彈窗：安裝成手機桌面 App 圖示引導 ========== -->
+  <div class="modal-backdrop hidden" id="modal-install">
+    <div class="modal-card center-card">
+      <button class="modal-close" data-close="modal-install">✕</button>
+      <img src="icons/icon-192.png" alt="萌寵學園圖示" style="width:88px;height:88px;border-radius:22px;box-shadow:0 8px 18px rgba(215,130,180,0.3);margin-bottom:8px" />
+      <h2>📱 加到手機桌面變專屬 App！</h2>
+      <p class="muted-text" style="margin-bottom:14px">加入主畫面後，孩子只要點擊可愛的<strong>萌寵圖示</strong>就能全螢幕直接開玩，完全沒有網址列喔！</p>
+      <div id="install-prompt-action" class="hidden" style="margin-bottom:14px">
+        <button class="jelly-btn pink lg full-w" id="btn-trigger-pwa-install">✨ 一鍵安裝到桌面！</button>
+      </div>
+      <div style="text-align:left;background:#fff8fc;border:2px solid #f5dceb;border-radius:18px;padding:14px;font-size:0.9rem;line-height:1.65">
+        <p style="margin:0 0 8px"><strong>🍎 iPhone / iPad（請用 Safari 開啟）：</strong><br/>1. 點擊瀏覽器下方（或上方）的 <strong>分享按鈕（方框＋向上箭頭 ⬆️）</strong><br/>2. 往下滑點選 <strong>「加入主畫面 (Add to Home Screen)」</strong><br/>3. 點右上角 <strong>「新增 (Add)」</strong> 就完成囉！</p>
+        <p style="margin:0"><strong>🤖 Android 手機／平板（請用 Chrome 開啟）：</strong><br/>1. 點擊右上角 <strong>「⋮」選單</strong><br/>2. 點選 <strong>「安裝應用程式 (Install app)」</strong> 或 <strong>「加到主畫面」</strong><br/>3. 按確認後，桌面就會出現萌寵 App 圖示！</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 彈窗：家長 4 碼密碼鎖 ========== -->
+  <div class="modal-backdrop hidden" id="modal-pin">
+    <div class="modal-card pin-card">
+      <button class="modal-close" data-close="modal-pin">✕</button>
+      <h2>🔒 家長專區密碼驗證</h2>
+      <p class="muted-text">請輸入 4 碼家長密碼（預設為 <code>0000</code>）</p>
+      <div class="pin-dots" id="pin-dots">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <div class="pin-error hidden" id="pin-error">密碼不正確，請再試一次</div>
+      <div class="pin-keypad" id="pin-keypad">
+        <button data-num="1">1</button><button data-num="2">2</button><button data-num="3">3</button>
+        <button data-num="4">4</button><button data-num="5">5</button><button data-num="6">6</button>
+        <button data-num="7">7</button><button data-num="8">8</button><button data-num="9">9</button>
+        <button data-act="clear" class="util">清除</button><button data-num="0">0</button><button data-act="back" class="util">⌫</button>
+      </div>
+      <button class="text-link" id="btn-pin-reset-hint">忘記密碼？點此解簡易大人數學題重設</button>
+    </div>
+  </div>
+
+  <!-- ========== 彈窗：家長管理後台 ========== -->
+  <div class="modal-backdrop hidden" id="modal-parent">
+    <div class="modal-card xwide parent-modal">
+      <button class="modal-close" data-close="modal-parent">✕</button>
+      <div class="parent-header">
+        <h2>👩‍👧‍👦 家長專區管理後台</h2>
+        <span class="pill-soft" id="parent-active-child-label">目前檢視：小星（3年級）</span>
+      </div>
+
+      <div class="sub-tabs" id="parent-sub-tabs">
+        <button class="sub-tab active" data-ptab="stats">📊 學習報表</button>
+        <button class="sub-tab" data-ptab="coupons">🎫 現實兌換券</button>
+        <button class="sub-tab" data-ptab="questions">📝 自訂題庫</button>
+        <button class="sub-tab" data-ptab="settings">⚙️ 護眼與備份</button>
+      </div>
+
+      <div class="parent-tab-body" id="parent-tab-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast 訊息與撒花特效容器 -->
+  <div class="toast-container" id="toast-container"></div>
+  <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- 模組腳本（採傳統 script 順序載入，直接雙擊 index.html 零 CORS 問題） -->
+  <script src="js/audio.js"></script>
+  <script src="js/pets.js"></script>
+  <script src="js/math-gen.js"></script>
+  <script src="js/questions.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
