@@ -1,5 +1,5 @@
 // 萌寵星願學園 PWA Service Worker（網路優先＋快取備援，讓更新即時生效且啟動更流暢）
-const CACHE_NAME = 'pastel-pet-academy-v2';
+const CACHE_NAME = 'pastel-pet-academy-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
