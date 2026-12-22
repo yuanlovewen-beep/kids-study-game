@@ -24,7 +24,8 @@ git push
 if %errorlevel%==0 (
   echo.
   echo ==================================================
-  echo   ✅ 同步成功！Netlify 約 10 秒後就會自動更新上線！
+  echo   ✅ 同步成功！GitHub Pages 約 30 秒後就會自動更新上線！
+  echo   網址：https://yuanlovewen-beep.github.io/kids-study-game/
   echo ==================================================
 ) else (
   echo.

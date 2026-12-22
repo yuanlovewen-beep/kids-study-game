@@ -1813,14 +1813,32 @@ input:focus, select:focus, textarea:focus { border-color: var(--pink-400); }
 }
 
 @media (max-width: 640px) {
-  .top-bar-inner { padding: 8px 10px; }
+  .top-bar {
+    position: relative;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .top-bar-inner {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .brand-badge { width: 34px; height: 34px; font-size: 1.15rem; border-radius: 12px; }
+  .brand-title { font-size: 1rem; }
   .brand-sub { display: none; }
+  .profile-pill { padding: 4px 10px 4px 6px; }
+  .profile-avatar-mini { width: 28px; height: 28px; font-size: 1rem; }
+  .profile-name { font-size: 0.85rem; }
+  .stat-pill { padding: 4px 9px; font-size: 0.84rem; }
+  .checkin-btn { padding: 5px 11px; font-size: 0.84rem; }
+  .icon-btn { width: 32px; height: 32px; font-size: 0.9rem; }
+  .icon-pill { padding: 4px 8px; font-size: 0.78rem; }
+  .parent-btn { padding: 5px 10px; font-size: 0.8rem; }
   .main-nav {
     position: fixed;
     bottom: 0;
     left: 0;
     right: 0;
     margin: 0;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
     border-radius: 22px 22px 0 0;
     z-index: 60;
     max-width: none;
