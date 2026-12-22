@@ -122,6 +122,7 @@
       mistakes: [],
       redeemedCoupons: [],
       examHistory: [], // 期中／期末歷次模擬考成績紀錄
+      recentPrompts: [], // 最近出過的題目文字（防重複出題記憶）
       stats: {
         totalAnswered: 0,
         totalCorrect: 0,
@@ -172,6 +173,7 @@
     }
     if (typeof p.stats.monstersDefeated !== 'number') p.stats.monstersDefeated = 0;
     if (!Array.isArray(p.examHistory)) p.examHistory = [];
+    if (!Array.isArray(p.recentPrompts)) p.recentPrompts = [];
   }
 
   function load() {
@@ -409,6 +411,25 @@
     save();
   }
 
+  // 記錄最近出過的題目（保留最新 80 題），確保連續多輪測驗優先出新題不撞題！
+  function markQuestionsSeen(profile, questions) {
+    if (!Array.isArray(profile.recentPrompts)) profile.recentPrompts = [];
+    const seen = new Set(profile.recentPrompts);
+    questions.forEach((q) => {
+      if (q && q.prompt) {
+        if (seen.has(q.prompt)) {
+          profile.recentPrompts = profile.recentPrompts.filter((p) => p !== q.prompt);
+        }
+        profile.recentPrompts.unshift(q.prompt);
+        seen.add(q.prompt);
+      }
+    });
+    if (profile.recentPrompts.length > 80) {
+      profile.recentPrompts = profile.recentPrompts.slice(0, 80);
+    }
+    save();
+  }
+
   function recordAnswer(profile, question, isCorrect, isMistakeMode) {
     profile.stats.totalAnswered += 1;
     const sub = question.subject || 'other';
@@ -533,6 +554,7 @@
     rollSurpriseDrop,
     setWishGoal,
     recordExamResult,
+    markQuestionsSeen,
     recordAnswer,
     exportBackupJSON,
     importBackupJSON,

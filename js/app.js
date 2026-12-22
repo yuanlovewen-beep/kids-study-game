@@ -430,31 +430,59 @@
   // ========================================================================
   // 答題冒險引擎（萌寵打敗瞌睡烏雲怪 + 1.5x 幸運科 + 驚喜掉落）
   // ========================================================================
-  function startSubjectQuiz(grade, subjectId) {
+  // 智慧抽題：結合家長自訂題、內建精選題與全科動態題庫，並優先避開最近做過的題目！
+  function buildFreshPoolForSubject(grade, subjectId, needCount, examTerm = null) {
     const state = GameStore.getState();
-    const customPool = state.customQuestions.filter((q) => q.grade === grade && q.subject === subjectId);
-    let pool = [];
+    const p = GameStore.getActiveProfile();
+    const recentList = Array.isArray(p.recentPrompts) ? p.recentPrompts : [];
+    const recentSet = new Set(recentList);
 
+    const customAll = state.customQuestions.filter((q) => q.grade === grade && q.subject === subjectId);
+    const taggedCustom = examTerm ? shuffleArray(customAll.filter((q) => q.examTag === examTerm)) : [];
+    const otherCustom = shuffleArray(examTerm ? customAll.filter((q) => q.examTag !== examTerm) : customAll);
+
+    let generated = [];
     if (subjectId === 'math') {
-      const needGen = Math.max(2, 5 - customPool.length);
-      const generated = MathGenerator.generateBatch(grade, needGen);
-      pool = shuffleArray([...customPool, ...generated]).slice(0, 5);
+      generated = MathGenerator.generateBatch(grade, Math.max(needCount + 6, 12));
     } else {
-      const builtin = QuestionBank.BUILTIN_QUESTIONS.filter((q) => q.grade === grade && q.subject === subjectId);
-      pool = shuffleArray([...customPool, ...builtin]);
-      if (pool.length < 5) {
-        const nearby = QuestionBank.BUILTIN_QUESTIONS.filter((q) => q.subject === subjectId && Math.abs(q.grade - grade) === 1);
-        pool = [...pool, ...shuffleArray(nearby)].slice(0, 5);
-      } else {
-        pool = pool.slice(0, 5);
-      }
+      const builtinSame = shuffleArray(QuestionBank.BUILTIN_QUESTIONS.filter((q) => q.grade === grade && q.subject === subjectId));
+      const dynamicPool = (window.DynamicQuestionBank ? DynamicQuestionBank.getDynamicPool(grade, subjectId) : []);
+      const builtinNear = shuffleArray(QuestionBank.BUILTIN_QUESTIONS.filter((q) => q.subject === subjectId && Math.abs(q.grade - grade) === 1));
+      generated = [...builtinSame, ...dynamicPool, ...builtinNear];
     }
+
+    // 去重並分成「近期未看過（優先）」與「看過（依最久以前看過排序）」
+    const uniqueMap = new Map();
+    const orderedCandidates = [...taggedCustom, ...otherCustom, ...generated];
+    orderedCandidates.forEach((q) => {
+      if (q && q.prompt && !uniqueMap.has(q.prompt)) {
+        uniqueMap.set(q.prompt, q);
+      }
+    });
+
+    const allUnique = Array.from(uniqueMap.values());
+    const unseen = [];
+    const seen = [];
+
+    allUnique.forEach((q) => {
+      if (recentSet.has(q.prompt)) seen.push(q);
+      else unseen.push(q);
+    });
+
+    // 家長特別標記期中／期末的題目保持靠前，其餘未看過題目保持隨機新鮮感
+    const seenOldestFirst = seen.sort((a, b) => recentList.indexOf(b.prompt) - recentList.indexOf(a.prompt));
+    return [...unseen, ...seenOldestFirst].slice(0, needCount);
+  }
+
+  function startSubjectQuiz(grade, subjectId) {
+    const pool = buildFreshPoolForSubject(grade, subjectId, 5, null);
 
     if (pool.length === 0) {
       showToast('這個科目目前還沒有題目喔！');
       return;
     }
 
+    GameStore.markQuestionsSeen(GameStore.getActiveProfile(), pool);
     const isLucky = QuestionBank.getDailyLuckySubject(grade, GameStore.todayStr()) === subjectId;
     lastQuizLauncher = () => startSubjectQuiz(grade, subjectId);
     openQuizSession(pool, {
@@ -600,7 +628,6 @@
   }
 
   function buildExamQuestions(grade, term, scope) {
-    const state = GameStore.getState();
     const totalCount = term === 'final' ? 15 : 10;
     const subjects = QuestionBank.getSubjectsForGrade(grade);
     const chosen = [];
@@ -613,44 +640,24 @@
       return true;
     };
 
-    const getPoolForSubject = (subId, need) => {
-      const picked = [];
-      // 1. 優先挑選家長標記符合該期中/期末標籤的自訂題
-      const taggedCustom = shuffleArray(state.customQuestions.filter((q) => q.grade === grade && q.subject === subId && q.examTag === term));
-      const otherCustom = shuffleArray(state.customQuestions.filter((q) => q.grade === grade && q.subject === subId && q.examTag !== term));
-
-      for (const q of [...taggedCustom, ...otherCustom]) {
-        if (picked.length < need) picked.push(q);
-      }
-
-      if (subId === 'math') {
-        const genNeed = Math.max(0, need - picked.length);
-        if (genNeed > 0) picked.push(...MathGenerator.generateBatch(grade, genNeed + 3));
-      } else {
-        const sameGrade = shuffleArray(QuestionBank.BUILTIN_QUESTIONS.filter((q) => q.grade === grade && q.subject === subId));
-        const nearGrade = shuffleArray(QuestionBank.BUILTIN_QUESTIONS.filter((q) => q.subject === subId && Math.abs(q.grade - grade) === 1));
-        picked.push(...sameGrade, ...nearGrade);
-      }
-      return picked;
-    };
-
     if (scope === 'all') {
       const perSub = Math.ceil(totalCount / subjects.length);
-      const bucketed = subjects.map((s) => getPoolForSubject(s.id, perSub));
+      const bucketed = subjects.map((s) => buildFreshPoolForSubject(grade, s.id, perSub + 2, term));
       for (let round = 0; round < perSub + 2 && chosen.length < totalCount; round++) {
         for (const bucket of bucketed) {
           if (chosen.length >= totalCount) break;
           if (bucket[round]) addUnique(bucket[round]);
         }
       }
-      // 不足時用動態數學補齊，確保題數完整
       while (chosen.length < totalCount) {
         addUnique(MathGenerator.generateOne(grade));
       }
-      return shuffleArray(chosen).slice(0, totalCount);
+      const result = shuffleArray(chosen).slice(0, totalCount);
+      GameStore.markQuestionsSeen(GameStore.getActiveProfile(), result);
+      return result;
     }
 
-    const singlePool = getPoolForSubject(scope, totalCount);
+    const singlePool = buildFreshPoolForSubject(grade, scope, totalCount + 2, term);
     for (const q of singlePool) {
       if (chosen.length >= totalCount) break;
       addUnique(q);
@@ -658,7 +665,9 @@
     while (chosen.length < totalCount) {
       addUnique(MathGenerator.generateOne(grade));
     }
-    return chosen.slice(0, totalCount);
+    const result = chosen.slice(0, totalCount);
+    GameStore.markQuestionsSeen(GameStore.getActiveProfile(), result);
+    return result;
   }
 
   function startProgressExam(grade, term, scope, timed) {
