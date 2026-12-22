@@ -139,14 +139,14 @@
       notes.forEach((n, i) => playTone(n, 0.12, 'sine', 0.13, i * 0.07));
     },
 
-    speak(text, lang = 'zh-TW') {
+    speak(text, lang = 'zh-TW', customRate = null) {
       if (!('speechSynthesis' in window)) return false;
       try {
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = lang;
-        utter.rate = lang.startsWith('en') ? 0.88 : 0.92;
-        utter.pitch = 1.1;
+        utter.rate = customRate !== null ? customRate : (lang.startsWith('en') ? 0.86 : 0.92);
+        utter.pitch = 1.06;
         window.speechSynthesis.speak(utter);
         return true;
       } catch (e) {

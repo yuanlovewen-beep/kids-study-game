@@ -18,6 +18,7 @@
   // 期中／期末進度測驗設定與計時器
   let examSetup = { term: 'midterm', scope: 'all', timed: true };
   let examTimerInterval = null;
+  let keypadBuffer = '';
 
   // 護眼倒數計時器
   let eyecareSecondsLeft = 20 * 60;
@@ -97,6 +98,9 @@
   }
 
   function prepareQuestion(rawQ) {
+    if (rawQ.inputType === 'keypad') {
+      return { ...rawQ, options: (rawQ.options || [rawQ.answerValue || '']).slice() };
+    }
     if (rawQ.options.length === 2 && (rawQ.options[0].includes('正確') || rawQ.options[0].includes('⭕') || rawQ.options[0].includes('❌'))) {
       return { ...rawQ, options: rawQ.options.slice() };
     }
@@ -443,12 +447,22 @@
 
     let generated = [];
     if (subjectId === 'math') {
-      generated = MathGenerator.generateBatch(grade, Math.max(needCount + 6, 12));
+      generated = MathGenerator.generateBatch(grade, Math.max(needCount + 8, 14));
     } else {
+      // 優先穿插 108 課綱擬真月考題型（改錯字、閱讀測驗、實驗表、地圖、英語聽力與對話）
+      const realisticPool = (window.RealisticExamBank ? RealisticExamBank.getRealisticPool(grade, subjectId) : []);
       const builtinSame = shuffleArray(QuestionBank.BUILTIN_QUESTIONS.filter((q) => q.grade === grade && q.subject === subjectId));
       const dynamicPool = (window.DynamicQuestionBank ? DynamicQuestionBank.getDynamicPool(grade, subjectId) : []);
       const builtinNear = shuffleArray(QuestionBank.BUILTIN_QUESTIONS.filter((q) => q.subject === subjectId && Math.abs(q.grade - grade) === 1));
-      generated = [...builtinSame, ...dynamicPool, ...builtinNear];
+      // 穿插混合，讓每輪同時出現素養／聽力／改錯字與基礎題
+      const mixed = [];
+      const maxL = Math.max(realisticPool.length, builtinSame.length, dynamicPool.length);
+      for (let i = 0; i < maxL; i++) {
+        if (realisticPool[i]) mixed.push(realisticPool[i]);
+        if (dynamicPool[i]) mixed.push(dynamicPool[i]);
+        if (builtinSame[i]) mixed.push(builtinSame[i]);
+      }
+      generated = [...mixed, ...builtinNear];
     }
 
     // 去重並分成「近期未看過（優先）」與「看過（依最久以前看過排序）」
@@ -704,8 +718,23 @@
     const reviewRows = [];
 
     quizState.questions.forEach((q, idx) => {
-      const chosenIdx = quizState.userAnswers[idx];
-      const isCorrect = chosenIdx === q.answerIndex;
+      const chosenVal = quizState.userAnswers[idx];
+      let isCorrect = false;
+      let chosenText = '（未作答）';
+      let correctText = '';
+
+      if (q.inputType === 'keypad') {
+        const expected = String(q.answerValue ?? q.options[0] ?? '').trim();
+        const got = typeof chosenVal === 'string' ? chosenVal.trim() : '';
+        isCorrect = got !== '' && (got === expected || (!isNaN(Number(got)) && !isNaN(Number(expected)) && Math.abs(Number(got) - Number(expected)) < 1e-6));
+        chosenText = got !== '' ? `${got}${q.unitSuffix ? ' ' + q.unitSuffix : ''}` : '（未作答）';
+        correctText = `${expected}${q.unitSuffix ? ' ' + q.unitSuffix : ''}`;
+      } else {
+        isCorrect = chosenVal === q.answerIndex;
+        chosenText = typeof chosenVal === 'number' && chosenVal >= 0 ? q.options[chosenVal] : '（未作答）';
+        correctText = q.options[q.answerIndex];
+      }
+
       if (isCorrect) correctCount += 1;
 
       if (!subjectBreakdown[q.subject]) subjectBreakdown[q.subject] = { total: 0, correct: 0 };
@@ -718,9 +747,9 @@
       reviewRows.push({
         num: idx + 1,
         subjectName: QuestionBank.SUBJECTS_META[q.subject]?.name || q.subject,
-        prompt: q.prompt,
-        chosenText: chosenIdx >= 0 ? q.options[chosenIdx] : '（未作答）',
-        correctText: q.options[q.answerIndex],
+        prompt: q.audioPrompt ? `${q.prompt}（音檔：${q.audioPrompt.text}）` : q.prompt,
+        chosenText,
+        correctText,
         explanation: q.explanation,
         isCorrect
       });
@@ -901,7 +930,10 @@
     $('#quiz-prompt').textContent = q.prompt;
 
     const visBox = $('#quiz-visual');
-    if (q.visualSvg) {
+    if (q.visualHtml) {
+      visBox.innerHTML = q.visualHtml;
+      visBox.classList.remove('hidden');
+    } else if (q.visualSvg) {
       visBox.innerHTML = q.visualSvg;
       visBox.classList.remove('hidden');
     } else {
@@ -909,16 +941,137 @@
       visBox.classList.add('hidden');
     }
 
-    const keys = ['A', 'B', 'C', 'D'];
-    $('#quiz-options').innerHTML = q.options.map((opt, idx) => `
-      <button class="option-btn" data-opt-idx="${idx}">
-        <span class="opt-key">${keys[idx] || idx + 1}</span>
-        <span>${opt}</span>
-      </button>
-    `).join('');
+    // 🎧 英語聽力測驗播放器（有 audioPrompt 時自動播一次，也可隨時點擊正常／慢速重播）
+    const audioBox = $('#quiz-audio-box');
+    if (q.audioPrompt && q.audioPrompt.text) {
+      audioBox.classList.remove('hidden');
+      setTimeout(() => {
+        if (quizState && quizState.questions[quizState.index] === q) {
+          AudioEngine.speak(q.audioPrompt.text, q.audioPrompt.lang || 'en-US');
+        }
+      }, 280);
+    } else {
+      audioBox.classList.add('hidden');
+    }
+
+    // ⌨️ 數學填充計算鍵盤 vs. 四選一氣泡選項
+    const optBox = $('#quiz-options');
+    const keypadBox = $('#quiz-keypad-box');
+    if (q.inputType === 'keypad') {
+      optBox.classList.add('hidden');
+      keypadBox.classList.remove('hidden');
+      keypadBuffer = '';
+      updateKeypadDisplay();
+      $('#keypad-unit').textContent = q.unitSuffix || '';
+      $('#keypad-display').classList.remove('correct', 'wrong');
+      $('#btn-keypad-submit').disabled = false;
+    } else {
+      keypadBox.classList.add('hidden');
+      optBox.classList.remove('hidden');
+      const keys = ['A', 'B', 'C', 'D'];
+      optBox.innerHTML = q.options.map((opt, idx) => `
+        <button class="option-btn" data-opt-idx="${idx}">
+          <span class="opt-key">${keys[idx] || idx + 1}</span>
+          <span>${opt}</span>
+        </button>
+      `).join('');
+    }
 
     $('#quiz-feedback').classList.add('hidden');
     if (!isExam && quizState.monsterHp > 0) renderBattleStrip('idle');
+  }
+
+  function updateKeypadDisplay() {
+    const el = $('#keypad-display');
+    if (!keypadBuffer) {
+      el.textContent = '請輸入數字';
+      el.classList.add('placeholder');
+    } else {
+      el.textContent = keypadBuffer;
+      el.classList.remove('placeholder');
+    }
+  }
+
+  function handleKeypadSubmit() {
+    if (!quizState || quizState.answered) return;
+    const q = quizState.questions[quizState.index];
+    if (!q || q.inputType !== 'keypad') return;
+    const val = keypadBuffer.trim();
+    if (!val) {
+      AudioEngine.wrong();
+      showToast('請先用數字鍵盤輸入你的答案喔！');
+      return;
+    }
+
+    quizState.answered = true;
+    $('#btn-keypad-submit').disabled = true;
+
+    // 正式模擬考模式：記錄填答字串並切下一題
+    if (quizState.meta.mode === 'exam') {
+      quizState.userAnswers[quizState.index] = val;
+      AudioEngine.click();
+      setTimeout(() => {
+        if (!quizState || quizState.meta.mode !== 'exam') return;
+        if (quizState.index + 1 >= quizState.questions.length) {
+          finishExamSession();
+        } else {
+          quizState.index += 1;
+          renderCurrentQuestion();
+        }
+      }, 220);
+      return;
+    }
+
+    // 平時闖關／錯題特訓模式：即時批改與打怪回饋
+    const expected = String(q.answerValue ?? q.options[0] ?? '').trim();
+    const isCorrect = val === expected || (!isNaN(Number(val)) && !isNaN(Number(expected)) && Math.abs(Number(val) - Number(expected)) < 1e-6);
+    const disp = $('#keypad-display');
+    disp.classList.add(isCorrect ? 'correct' : 'wrong');
+
+    const p = GameStore.getActiveProfile();
+    const isMistakeMode = quizState.meta.mode === 'mistakes';
+    GameStore.recordAnswer(p, q, isCorrect, isMistakeMode);
+
+    if (isCorrect) {
+      quizState.results.push('correct');
+      quizState.combo += 1;
+      if (quizState.combo > quizState.bestCombo) quizState.bestCombo = quizState.combo;
+      if (quizState.bestCombo > p.stats.bestCombo) p.stats.bestCombo = quizState.bestCombo;
+      if (quizState.combo > (p.dailyQuests.maxComboToday || 0)) p.dailyQuests.maxComboToday = quizState.combo;
+
+      quizState.monsterHp = Math.max(0, quizState.monsterHp - 1);
+      renderBattleStrip(
+        quizState.monsterHp === 0 ? 'defeated' : 'hit',
+        quizState.monsterHp === 0 ? '🌈 親手算出正確答案，把烏雲怪淨化成彩虹雲囉！' : '💥 數學神算魔法命中！烏雲怪扣血了！'
+      );
+
+      const baseCoins = 18 + (quizState.combo >= 3 ? 5 : 0) + (isMistakeMode ? 8 : 0); // 親手填數字多加 3 顆獎勵幣！
+      const coinsGain = quizState.meta.isLucky ? Math.round(baseCoins * 1.5) : baseCoins;
+      quizState.earnedCoins += coinsGain;
+      quizState.earnedXp += 16;
+
+      AudioEngine.correct(quizState.combo);
+      $('#quiz-pet-svg').innerHTML = PetsCatalog.renderPetSVG(p.activePetId, { mood: 'excited', equipped: p.equippedAccessories });
+      $('#quiz-pet-speech').textContent = '不用猜選項就親手算對，太神啦！🎉';
+      $('#feedback-badge').textContent = `🎉 填充題答對！獲得 +${coinsGain} 星星幣（親手計算加碼獎勵！）`;
+      $('#feedback-badge').style.color = '#1a8a66';
+    } else {
+      quizState.results.push('wrong');
+      quizState.combo = 0;
+      quizState.earnedCoins += 3;
+      quizState.earnedXp += 6;
+      AudioEngine.wrong();
+      $('#quiz-pet-svg').innerHTML = PetsCatalog.renderPetSVG(p.activePetId, { mood: 'cheer', equipped: p.equippedAccessories });
+      $('#quiz-pet-speech').textContent = '差一點點！看懂計算步驟下次就會了 💪';
+      $('#feedback-badge').textContent = `💡 正確答案是「${expected}${q.unitSuffix ? ' ' + q.unitSuffix : ''}」（參與鼓勵 +3 ⭐）`;
+      $('#feedback-badge').style.color = '#c94362';
+    }
+
+    $('#quiz-earned-coins').textContent = quizState.earnedCoins;
+    $('#feedback-explain').textContent = q.explanation || '';
+    $('#btn-quiz-next').textContent = quizState.index + 1 >= quizState.questions.length ? '🎊 查看冒險獎勵！' : '下一題 ➜';
+    $('#quiz-feedback').classList.remove('hidden');
+    GameStore.save();
   }
 
   function handleAnswerOption(chosenIdx) {
@@ -2023,9 +2176,70 @@
     $('#btn-quiz-speak').addEventListener('click', () => {
       if (!quizState) return;
       const q = quizState.questions[quizState.index];
-      const text = `${q.prompt}。選項有：${q.options.join('、')}`;
+      if (q.audioPrompt && q.audioPrompt.text) {
+        AudioEngine.speak(q.audioPrompt.text, q.audioPrompt.lang || 'en-US');
+        return;
+      }
+      const text = q.inputType === 'keypad'
+        ? q.prompt
+        : `${q.prompt}。選項有：${q.options.join('、')}`;
       const ok = AudioEngine.speak(text, 'zh-TW');
       if (!ok) showToast('目前瀏覽器不支援語音朗讀功能');
+    });
+
+    // 🎧 英語聽力播放器按鈕
+    $('#btn-play-listening').addEventListener('click', () => {
+      if (!quizState) return;
+      const q = quizState.questions[quizState.index];
+      if (q && q.audioPrompt) AudioEngine.speak(q.audioPrompt.text, q.audioPrompt.lang || 'en-US', 0.86);
+    });
+    $('#btn-play-listening-slow').addEventListener('click', () => {
+      if (!quizState) return;
+      const q = quizState.questions[quizState.index];
+      if (q && q.audioPrompt) AudioEngine.speak(q.audioPrompt.text, q.audioPrompt.lang || 'en-US', 0.64);
+    });
+
+    // ⌨️ 數學填充觸控鍵盤與電腦實體鍵盤支援
+    $('#quiz-keypad-grid').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-k]');
+      if (!btn || !quizState || quizState.answered) return;
+      const k = btn.dataset.k;
+      AudioEngine.click();
+      if (k === 'back') {
+        keypadBuffer = keypadBuffer.slice(0, -1);
+      } else if (k === '.') {
+        if (!keypadBuffer.includes('.') && keypadBuffer.length < 8) {
+          keypadBuffer = keypadBuffer ? keypadBuffer + '.' : '0.';
+        }
+      } else if (keypadBuffer.length < 8) {
+        keypadBuffer += k;
+      }
+      updateKeypadDisplay();
+    });
+    $('#btn-keypad-clear').addEventListener('click', () => {
+      if (!quizState || quizState.answered) return;
+      AudioEngine.click();
+      keypadBuffer = '';
+      updateKeypadDisplay();
+    });
+    $('#btn-keypad-submit').addEventListener('click', handleKeypadSubmit);
+
+    document.addEventListener('keydown', (e) => {
+      if (!quizState || quizState.answered || $('#quiz-overlay').classList.contains('hidden')) return;
+      const q = quizState.questions[quizState.index];
+      if (!q || q.inputType !== 'keypad') return;
+      if (e.key >= '0' && e.key <= '9' && keypadBuffer.length < 8) {
+        keypadBuffer += e.key;
+        updateKeypadDisplay();
+      } else if (e.key === '.' && !keypadBuffer.includes('.') && keypadBuffer.length < 8) {
+        keypadBuffer = keypadBuffer ? keypadBuffer + '.' : '0.';
+        updateKeypadDisplay();
+      } else if (e.key === 'Backspace') {
+        keypadBuffer = keypadBuffer.slice(0, -1);
+        updateKeypadDisplay();
+      } else if (e.key === 'Enter') {
+        handleKeypadSubmit();
+      }
     });
 
     $('#quiz-options').addEventListener('click', (e) => {

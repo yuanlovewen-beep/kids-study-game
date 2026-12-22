@@ -137,13 +137,93 @@
     `;
   }
 
+  // 可愛文具／票價表 SVG（1~4 年級素養圖表應用題）
+  function makePriceBoardSVG(title, items) {
+    const rows = items.map((it, idx) => {
+      const y = 44 + idx * 24;
+      return `
+        <text x="24" y="${y}" font-size="14" font-weight="900" fill="#5a4254">${it.icon} ${it.name}</text>
+        <text x="256" y="${y}" text-anchor="end" font-size="14" font-weight="900" fill="#d94c93">${it.price} 元</text>
+        <line x1="20" y1="${y + 7}" x2="260" y2="${y + 7}" stroke="#f5dceb" stroke-width="1.5" stroke-dasharray="3,3"/>
+      `;
+    }).join('');
+    const h = 44 + items.length * 24 + 8;
+    return `
+      <svg viewBox="0 0 280 ${h}" width="275" height="${h}" xmlns="http://www.w3.org/2000/svg">
+        <rect x="4" y="4" width="272" height="${h - 8}" rx="16" fill="#fffaf5" stroke="#ffb3d7" stroke-width="3"/>
+        <rect x="4" y="4" width="272" height="28" rx="14" fill="#ffe4f0"/>
+        <text x="140" y="23" text-anchor="middle" font-size="13" font-weight="900" fill="#c93d82">${title}</text>
+        ${rows}
+      </svg>
+    `;
+  }
+
+  // 可愛班級統計長條圖 SVG（3~5 年級素養圖表題）
+  function makeBarChartSVG(title, bars) {
+    const maxVal = Math.max(...bars.map((b) => b.val), 10);
+    const colors = ['#ff9cc8', '#7bc6ff', '#ffd24c', '#67e0b8'];
+    const rects = bars.map((b, i) => {
+      const x = 42 + i * 62;
+      const barH = Math.round((b.val / maxVal) * 68);
+      const y = 124 - barH;
+      return `
+        <rect x="${x}" y="${y}" width="34" height="${barH}" rx="6" fill="${colors[i % colors.length]}" stroke="#5a4254" stroke-width="2"/>
+        <text x="${x + 17}" y="${y - 6}" text-anchor="middle" font-size="12" font-weight="900" fill="#5a4254">${b.val}</text>
+        <text x="${x + 17}" y="142" text-anchor="middle" font-size="12" font-weight="900" fill="#5a4254">${b.label}</text>
+      `;
+    }).join('');
+    return `
+      <svg viewBox="0 0 300 156" width="290" height="150" xmlns="http://www.w3.org/2000/svg">
+        <rect x="4" y="4" width="292" height="148" rx="16" fill="#fdfaff" stroke="#d9c8f7" stroke-width="2.5"/>
+        <text x="150" y="24" text-anchor="middle" font-size="13" font-weight="900" fill="#6c46c1">${title}</text>
+        <line x1="26" y1="124" x2="278" y2="124" stroke="#5a4254" stroke-width="2"/>
+        ${rects}
+      </svg>
+    `;
+  }
+
   function generateOne(grade) {
     const g = Number(grade) || 3;
     const uid = `mathgen_${g}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
-    // 一年級：10~20 以內圖形加減、看整點/半點時鐘
+    // 一年級：10~20 以內圖形加減、看整點/半點時鐘、文具買賣素養題、親手填數字算術
     if (g === 1) {
-      const kind = randInt(0, 2);
+      const kind = randInt(0, 4);
+      if (kind === 3) {
+        const p1 = randInt(4, 9);
+        const p2 = randInt(3, 8);
+        const ans = p1 + p2;
+        return {
+          id: uid, grade: 1, subject: 'math', unit: '價目表生活應用',
+          prompt: `看可愛文具價目表：買一枝鉛筆和一個橡皮擦，一共要付幾元？`,
+          visualSvg: makePriceBoardSVG('✏️ 萌寵文具店價目表', [
+            { icon: '✏️', name: '彩色鉛筆', price: p1 },
+            { icon: '🧽', name: '雲朵橡皮擦', price: p2 },
+            { icon: '📏', name: '星星小尺', price: randInt(10, 15) }
+          ]),
+          inputType: 'keypad',
+          answerValue: String(ans),
+          unitSuffix: '元',
+          options: [String(ans)],
+          answerIndex: 0,
+          explanation: `鉛筆 ${p1} 元加上橡皮擦 ${p2} 元：${p1} + ${p2} = ${ans} 元！`
+        };
+      }
+      if (kind === 4) {
+        const a = randInt(5, 12);
+        const b = randInt(3, 7);
+        const ans = a + b;
+        return {
+          id: uid, grade: 1, subject: 'math', unit: '親手算填充題',
+          prompt: `請用數字鍵盤填入答案：${a} + ${b} =（　）`,
+          inputType: 'keypad',
+          answerValue: String(ans),
+          unitSuffix: '',
+          options: [String(ans)],
+          answerIndex: 0,
+          explanation: `把 ${a} 和 ${b} 合起來就是 ${ans} 喔！`
+        };
+      }
       if (kind === 0) {
         const a = randInt(2, 9);
         const b = randInt(2, 9);
@@ -188,9 +268,42 @@
       };
     }
 
-    // 二年級：九九乘法、二位數加減、幾點幾分
+    // 二年級：九九乘法、二位數加減、幾點幾分、買東西找零價目表、乘法填充
     if (g === 2) {
-      const kind = randInt(0, 2);
+      const kind = randInt(0, 4);
+      if (kind === 3) {
+        const p1 = randInt(15, 35);
+        const p2 = randInt(12, 28);
+        const pay = 100;
+        const ans = pay - (p1 + p2);
+        const { options, answerIndex } = buildOptions(ans, [p1 + p2, ans + 10, Math.max(1, ans - 10), ans + 5], ' 元');
+        return {
+          id: uid, grade: 2, subject: 'math', unit: '買東西找零素養題',
+          prompt: `看點心店價目表：小星買了一塊草莓蛋糕和一杯牛奶，拿一張 100 元鈔票付款，應該找回幾元？`,
+          visualSvg: makePriceBoardSVG('🍰 萌寵點心屋價目表', [
+            { icon: '🍰', name: '草莓蛋糕', price: p1 },
+            { icon: '🥛', name: '鮮奶一杯', price: p2 },
+            { icon: '🍮', name: '焦糖布丁', price: randInt(20, 30) }
+          ]),
+          options, answerIndex,
+          explanation: `先算一共花了 ${p1} + ${p2} = ${p1 + p2} 元，再算找零：100 − ${p1 + p2} = ${ans} 元！`
+        };
+      }
+      if (kind === 4) {
+        const a = randInt(3, 9);
+        const b = randInt(3, 9);
+        const ans = a * b;
+        return {
+          id: uid, grade: 2, subject: 'math', unit: '九九乘法填充題',
+          prompt: `請親手算出答案並輸入：${a} × ${b} =（　）`,
+          inputType: 'keypad',
+          answerValue: String(ans),
+          unitSuffix: '',
+          options: [String(ans)],
+          answerIndex: 0,
+          explanation: `背熟九九乘法：${a} × ${b} = ${ans}！`
+        };
+      }
       if (kind === 0) {
         const a = randInt(2, 9);
         const b = randInt(2, 9);
@@ -233,9 +346,46 @@
       };
     }
 
-    // 三年級：分數圓餅圖、除法、單位換算
+    // 三年級：分數圓餅圖、除法、單位換算、餘數陷阱題、統計長條圖素養題
     if (g === 3) {
-      const kind = randInt(0, 2);
+      const kind = randInt(0, 4);
+      if (kind === 3) {
+        const cap = randInt(4, 6);
+        const fullBoats = randInt(4, 7);
+        const rem = randInt(1, cap - 1);
+        const kids = cap * fullBoats + rem;
+        const ans = fullBoats + 1;
+        const { options, answerIndex } = buildOptions(ans, [fullBoats, fullBoats + 2, rem], ' 艘');
+        return {
+          id: uid, grade: 3, subject: 'math', unit: '餘數應用陷阱題',
+          prompt: `校外教學有 ${kids} 位小朋友要搭天鵝船，每艘船最多坐 ${cap} 人，全部小朋友都要搭船，最少需要租幾艘船？`,
+          options, answerIndex,
+          explanation: `${kids} ÷ ${cap} = ${fullBoats} 艘⋯餘 ${rem} 人！剩下的 ${rem} 位同學也要搭船，所以要再加 1 艘：${fullBoats} + 1 = ${ans} 艘！`
+        };
+      }
+      if (kind === 4) {
+        const vals = [randInt(5, 11), randInt(8, 15), randInt(4, 10), randInt(6, 13)];
+        const bars = [
+          { label: '草莓', val: vals[0] },
+          { label: '蘋果', val: vals[1] },
+          { label: '葡萄', val: vals[2] },
+          { label: '西瓜', val: vals[3] }
+        ];
+        const maxV = Math.max(...vals);
+        const minV = Math.min(...vals);
+        const ans = maxV - minV;
+        return {
+          id: uid, grade: 3, subject: 'math', unit: '統計長條圖素養題',
+          prompt: '看班級最愛水果長條圖：請問「最受歡迎」和「最少人選」的水果相差幾人？（請用數字鍵盤作答）',
+          visualSvg: makeBarChartSVG('📊 三年級班級最愛水果統計圖（單位：人）', bars),
+          inputType: 'keypad',
+          answerValue: String(ans),
+          unitSuffix: '人',
+          options: [String(ans)],
+          answerIndex: 0,
+          explanation: `最多的是 ${maxV} 人，最少的是 ${minV} 人，相差 ${maxV} − ${minV} = ${ans} 人！`
+        };
+      }
       if (kind === 0) {
         const den = [3, 4, 5, 6, 8][randInt(0, 4)];
         const num = randInt(1, den - 1);
@@ -277,9 +427,44 @@
       };
     }
 
-    // 四年級：長方形面積周長、四則運算、小數加減
+    // 四年級：長方形面積周長、四則運算、小數加減、門票價目表兩步驟應用題、四則填充
     if (g === 4) {
-      const kind = randInt(0, 2);
+      const kind = randInt(0, 4);
+      if (kind === 3) {
+        const adultP = randInt(12, 20) * 10;
+        const childP = randInt(5, 9) * 10;
+        const adults = 2;
+        const kids = randInt(2, 3);
+        const ans = adultP * adults + childP * kids;
+        const { options, answerIndex } = buildOptions(ans, [adultP + childP, ans + childP, ans - 50], ' 元');
+        return {
+          id: uid, grade: 4, subject: 'math', unit: '票價表兩步驟素養題',
+          prompt: `看遊樂園票價表：爸爸、媽媽（2 位大人）帶著 ${kids} 位國小生一起入園，買門票一共要花多少元？`,
+          visualSvg: makePriceBoardSVG('🎡 星願動物園門票價目表', [
+            { icon: '🧑', name: '全票（大人）', price: adultP },
+            { icon: '👧', name: '優待票（國小生）', price: childP },
+            { icon: '🚂', name: '遊園小火車', price: 50 }
+          ]),
+          options, answerIndex,
+          explanation: `大人 ${adultP} × 2 = ${adultP * 2} 元，小孩 ${childP} × ${kids} = ${childP * kids} 元，合計 ${ans} 元！`
+        };
+      }
+      if (kind === 4) {
+        const a = randInt(10, 25);
+        const b = randInt(4, 9);
+        const c = randInt(2, 6);
+        const ans = (a + b) * c;
+        return {
+          id: uid, grade: 4, subject: 'math', unit: '括號四則填充題',
+          prompt: `月考計算填充（括號內先算）：(${a} + ${b}) × ${c} =（　）`,
+          inputType: 'keypad',
+          answerValue: String(ans),
+          unitSuffix: '',
+          options: [String(ans)],
+          answerIndex: 0,
+          explanation: `有括號要先算括號裡面：${a} + ${b} = ${a + b}，再乘以 ${c} 得到 ${ans}！`
+        };
+      }
       if (kind === 0) {
         const w = randInt(6, 15);
         const h = randInt(3, 9);
@@ -326,9 +511,44 @@
       };
     }
 
-    // 五年級：三角形面積、公因數/公倍數、小數乘法
+    // 五年級：三角形面積、公因數/公倍數、小數乘法、時間經過計算、面積填充
     if (g === 5) {
-      const kind = randInt(0, 2);
+      const kind = randInt(0, 4);
+      if (kind === 3) {
+        const startHr = randInt(8, 11);
+        const durHr = randInt(2, 3);
+        const durMin = [15, 25, 35, 45][randInt(0, 3)];
+        const ans = durHr * 60 + durMin;
+        const endHr = startHr + durHr;
+        return {
+          id: uid, grade: 5, subject: 'math', unit: '時間計算填充題',
+          prompt: `校外教學從上午 ${startHr} 時 00 分出發，到 ${endHr} 時 ${durMin} 分結束，一共經過了「幾分鐘」？`,
+          inputType: 'keypad',
+          answerValue: String(ans),
+          unitSuffix: '分鐘',
+          options: [String(ans)],
+          answerIndex: 0,
+          explanation: `經過了 ${durHr} 小時 ${durMin} 分鐘，1 小時 = 60 分，所以 ${durHr} × 60 + ${durMin} = ${ans} 分鐘！`
+        };
+      }
+      if (kind === 4) {
+        const vals = [randInt(12, 24), randInt(15, 28), randInt(10, 20), randInt(14, 26)];
+        const sum = vals.reduce((a, b) => a + b, 0);
+        const bars = [
+          { label: '週一', val: vals[0] },
+          { label: '週二', val: vals[1] },
+          { label: '週三', val: vals[2] },
+          { label: '週四', val: vals[3] }
+        ];
+        const { options, answerIndex } = buildOptions(sum, [sum + 4, sum - 4, Math.round(sum / 4)], ' 本');
+        return {
+          id: uid, grade: 5, subject: 'math', unit: '圖表合計素養題',
+          prompt: '圖書館統計週一到週四的借書量長條圖如下，請問這四天一共借出了幾本書？',
+          visualSvg: makeBarChartSVG('📚 圖書館四日借書量統計（單位：本）', bars),
+          options, answerIndex,
+          explanation: `把四天借書量全部加起來：${vals.join(' + ')} = ${sum} 本！`
+        };
+      }
       if (kind === 0) {
         const base = randInt(4, 14) * 2;
         const height = randInt(4, 11);
@@ -379,8 +599,45 @@
       };
     }
 
-    // 六年級：圓周長/面積、速率、比與比值
-    const kind = randInt(0, 2);
+    // 六年級：圓周長/面積、速率、比與比值、打折百分率素養題、速率填充
+    const kind = randInt(0, 4);
+    if (kind === 3) {
+      const orig = randInt(4, 12) * 100;
+      const discList = [
+        { label: '打 8 折', rate: 0.8 },
+        { label: '打 75 折', rate: 0.75 },
+        { label: '打 9 折', rate: 0.9 },
+        { label: '打 85 折', rate: 0.85 }
+      ];
+      const d = discList[randInt(0, discList.length - 1)];
+      const ans = Math.round(orig * d.rate);
+      return {
+        id: uid, grade: 6, subject: 'math', unit: '百分率打折素養題',
+        prompt: `週年慶特賣！一個定價 ${orig} 元的可愛後背包「${d.label}」出售，特價只要多少元？（請用數字鍵盤輸入）`,
+        inputType: 'keypad',
+        answerValue: String(ans),
+        unitSuffix: '元',
+        options: [String(ans)],
+        answerIndex: 0,
+        explanation: `${d.label}就是原價乘以 ${d.rate}：${orig} × ${d.rate} = ${ans} 元！`
+      };
+    }
+    if (kind === 4) {
+      const dist = randInt(3, 8) * 60;
+      const hrs = [2, 3, 4, 5][randInt(0, 3)];
+      const realDist = Math.round(dist / hrs) * hrs;
+      const ans = realDist / hrs;
+      return {
+        id: uid, grade: 6, subject: 'math', unit: '速率計算填充題',
+        prompt: `高鐵行駛 ${realDist} 公里一共花了 ${hrs} 小時，請問平均時速是多少公里？`,
+        inputType: 'keypad',
+        answerValue: String(ans),
+        unitSuffix: '公里/時',
+        options: [String(ans)],
+        answerIndex: 0,
+        explanation: `速率 = 距離 ÷ 時間 = ${realDist} ÷ ${hrs} = ${ans} 公里/時！`
+      };
+    }
     if (kind === 0) {
       const r = [3, 4, 5, 6, 10][randInt(0, 4)];
       const isArea = randInt(0, 1) === 1;

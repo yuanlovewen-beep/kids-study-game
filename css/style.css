@@ -1986,6 +1986,136 @@ input:focus, select:focus, textarea:focus { border-color: var(--pink-400); }
 .exam-review-item small { display: block; color: var(--ink-soft); line-height: 1.45; }
 
 /* ==========================================================================
+   108 課綱擬真月考題型樣式（閱讀短文卡、實驗數據表、英語聽力盒、數學數字鍵盤）
+   ========================================================================== */
+.reading-card {
+  width: 100%;
+  text-align: left;
+  background: #ffffff;
+  border: 2px solid #e7d4f5;
+  border-radius: 18px;
+  padding: 14px 16px;
+  line-height: 1.65;
+  font-size: 0.96rem;
+  color: var(--ink);
+}
+.reading-card.poster {
+  background: linear-gradient(135deg, #fffdf0, #fff4f9);
+  border: 2px dashed #ff9cc8;
+}
+.reading-card p { margin: 6px 0 0; }
+.reading-badge {
+  display: inline-block;
+  background: var(--lavender-100);
+  color: #6c46c1;
+  font-weight: 900;
+  font-size: 0.82rem;
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+}
+
+.mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+  font-size: 0.88rem;
+  background: #fff;
+}
+.mini-table th, .mini-table td {
+  border: 1.5px solid #ead8ee;
+  padding: 7px 8px;
+  text-align: center;
+}
+.mini-table th {
+  background: var(--sky-100);
+  color: #2161a3;
+  font-weight: 900;
+}
+
+.audio-prompt-box {
+  background: linear-gradient(135deg, #f1e8ff, #e6f4ff);
+  border: 2px solid #cfb8ff;
+  border-radius: 20px;
+  padding: 14px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.keypad-box {
+  background: #fff9fd;
+  border: 2px solid var(--border-soft);
+  border-radius: 22px;
+  padding: 16px;
+  max-width: 360px;
+  margin: 0 auto;
+}
+.keypad-display-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.keypad-display {
+  flex: 1;
+  min-height: 52px;
+  background: #fff;
+  border: 3px solid var(--pink-200);
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-num);
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--ink);
+  padding: 4px 12px;
+}
+.keypad-display.placeholder {
+  font-family: var(--font-main);
+  font-size: 1rem;
+  color: #b5a3bd;
+}
+.keypad-display.correct { border-color: var(--mint-400); background: var(--mint-100); color: #166b51; }
+.keypad-display.wrong { border-color: #ff7e93; background: #ffe9ec; color: #a62b42; }
+.keypad-unit {
+  font-weight: 900;
+  font-size: 1.05rem;
+  color: var(--ink-soft);
+}
+.keypad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.keypad-grid button {
+  height: 50px;
+  border-radius: 14px;
+  border: 2px solid var(--border-soft);
+  background: #fff;
+  font-family: var(--font-num);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 0 3px 0 #ebd2e1;
+}
+.keypad-grid button:active { transform: translateY(2px); box-shadow: 0 1px 0 #ebd2e1; }
+.keypad-grid button.util { background: #f6effa; font-family: inherit; font-size: 1.05rem; }
+.keypad-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.keypad-actions .jelly-btn.pink { flex: 1; }
+
+/* ==========================================================================
    響應式設計（平板與手機最佳化）
    ========================================================================== */
 @media (max-width: 920px) {

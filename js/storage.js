@@ -459,6 +459,11 @@
           unit: question.unit || '錯題複習',
           prompt: question.prompt,
           visualSvg: question.visualSvg || null,
+          visualHtml: question.visualHtml || null,
+          audioPrompt: question.audioPrompt || null,
+          inputType: question.inputType || null,
+          answerValue: question.answerValue || null,
+          unitSuffix: question.unitSuffix || '',
           options: question.options.slice(),
           answerIndex: question.answerIndex,
           explanation: question.explanation || ''

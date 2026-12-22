@@ -389,11 +389,35 @@
 
             <h2 class="quiz-prompt" id="quiz-prompt">題目載入中...</h2>
 
-            <!-- 互動圖形輔助區（水果計數 / 時鐘 / 分數圖 / 幾何圖） -->
+            <!-- 互動圖形／閱讀短文／實驗表格輔助區 -->
             <div class="quiz-visual hidden" id="quiz-visual"></div>
+
+            <!-- 🎧 英語聽力測驗播放器 -->
+            <div class="audio-prompt-box hidden" id="quiz-audio-box">
+              <button type="button" class="jelly-btn lavender lg" id="btn-play-listening">🔊 播放英文發音</button>
+              <button type="button" class="jelly-btn sky sm" id="btn-play-listening-slow">🐢 慢速再聽一次</button>
+            </div>
 
             <!-- 選項按鈕區 -->
             <div class="quiz-options" id="quiz-options"></div>
+
+            <!-- ⌨️ 數學填充計算觸控數字鍵盤 -->
+            <div class="keypad-box hidden" id="quiz-keypad-box">
+              <div class="keypad-display-row">
+                <div class="keypad-display" id="keypad-display">請輸入數字</div>
+                <span class="keypad-unit" id="keypad-unit"></span>
+              </div>
+              <div class="keypad-grid" id="quiz-keypad-grid">
+                <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+                <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+                <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+                <button type="button" data-k="." class="util">.</button><button type="button" data-k="0">0</button><button type="button" data-k="back" class="util">⌫</button>
+              </div>
+              <div class="keypad-actions">
+                <button type="button" class="jelly-btn soft sm" id="btn-keypad-clear">清除重填</button>
+                <button type="button" class="jelly-btn pink lg" id="btn-keypad-submit">✅ 送出答案</button>
+              </div>
+            </div>
 
             <!-- 即時解析與下一題回饋區 -->
             <div class="quiz-feedback hidden" id="quiz-feedback">
@@ -664,6 +688,7 @@
   <script src="js/pets.js"></script>
   <script src="js/math-gen.js"></script>
   <script src="js/dynamic-gen.js"></script>
+  <script src="js/exam-formats.js"></script>
   <script src="js/questions.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/app.js"></script>
