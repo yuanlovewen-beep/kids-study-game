@@ -241,6 +241,18 @@
         </div>
       </div>
 
+      <!-- 🎓 期中／期末進度測驗專屬入口卡 -->
+      <div class="exam-hero-banner">
+        <div class="exam-hero-left">
+          <div class="exam-hero-ico">🎓</div>
+          <div>
+            <h3>期中／期末星願進度測驗 <span class="pill-soft" id="learn-exam-last">尚未施測</span></h3>
+            <p class="muted-text">模擬學校月考！考完即時產出<strong>百分制成績單、各科弱點診斷與逐題檢討</strong>，90 分以上加碼送夢幻扭蛋券！</p>
+          </div>
+        </div>
+        <button class="jelly-btn yellow lg" id="btn-open-exam-setup">📝 開始模擬測驗</button>
+      </div>
+
       <!-- 特別挑戰模式（錯題特訓營 & 連連看 & 數學無限練） -->
       <div class="special-modes-row">
         <button class="special-card mistakes-card" id="btn-start-mistakes">
@@ -338,8 +350,9 @@
           <span class="quiz-progress-label" id="quiz-progress-label">第 1 / 5 題</span>
         </div>
         <div class="quiz-live-stats">
+          <span class="exam-timer-badge hidden" id="quiz-timer-badge">⏱️ 10:00</span>
           <span class="combo-badge hidden" id="quiz-combo-badge">🔥 2 連擊!</span>
-          <span class="stat-pill coin-pill sm">⭐ <b id="quiz-earned-coins">0</b></span>
+          <span class="stat-pill coin-pill sm" id="quiz-coins-pill">⭐ <b id="quiz-earned-coins">0</b></span>
           <button class="jelly-btn sky sm" id="btn-quiz-speak" title="語音唸出題目">🔊 唸題目</button>
         </div>
       </div>
@@ -432,6 +445,88 @@
             <button class="jelly-btn mint lg" id="btn-result-home">🏠 回小屋照顧萌寵</button>
           </div>
         </div>
+      </div>
+
+      <!-- 🎓 期中／期末星願成績單畫面 -->
+      <div class="exam-report-view hidden" id="exam-report-view">
+        <div class="exam-report-card">
+          <div class="exam-report-top">
+            <div class="exam-score-circle" id="exam-score-circle">
+              <strong id="exam-score-num">100</strong>
+              <span>分</span>
+            </div>
+            <div class="exam-grade-meta">
+              <span class="exam-rank-badge" id="exam-rank-badge">👑 S 級星願狀元</span>
+              <h2 id="exam-report-title">三年級 期中進度測驗（全科綜合）</h2>
+              <p class="muted-text" id="exam-report-sub">答對 10 / 10 題 · 用時 03:20 · 獲得 +120 ⭐、+80 XP</p>
+            </div>
+          </div>
+
+          <div class="exam-bonus-strip hidden" id="exam-bonus-strip"></div>
+
+          <div class="exam-breakdown-box">
+            <h4>📊 各科學習進度診斷</h4>
+            <div id="exam-subject-bars"></div>
+            <p class="exam-advice" id="exam-advice-text"></p>
+          </div>
+
+          <div class="exam-review-box">
+            <h4>📝 逐題考卷檢討（答錯題目已自動收錄至「錯題特訓營」）</h4>
+            <div class="exam-review-list" id="exam-review-list"></div>
+          </div>
+
+          <div class="result-actions" style="margin-top:18px">
+            <button class="jelly-btn pink lg" id="btn-exam-practice-mistakes">🩹 立即特訓本次錯題</button>
+            <button class="jelly-btn sky lg" id="btn-exam-retry">🔄 再考一次模擬卷</button>
+            <button class="jelly-btn mint lg" id="btn-exam-back-home">🏠 回萌寵小屋</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 彈窗：期中／期末進度測驗設定 ========== -->
+  <div class="modal-backdrop hidden" id="modal-exam-setup">
+    <div class="modal-card wide">
+      <button class="modal-close" data-close="modal-exam-setup">✕</button>
+      <h2>🎓 期中／期末星願進度測驗設定</h2>
+      <p class="muted-text" id="exam-setup-grade-desc">目前選擇：國小三年級（將優先納入家長自訂的考前重點題！）</p>
+
+      <div class="exam-setup-section">
+        <label class="exam-label">1. 選擇測驗進度階段</label>
+        <div class="exam-choice-grid two-col" id="exam-term-choices">
+          <button type="button" class="exam-choice-btn active" data-term="midterm">
+            <strong>📘 期中進度測驗</strong>
+            <small>10 題核心進度檢核 · 建議 10 分鐘</small>
+          </button>
+          <button type="button" class="exam-choice-btn" data-term="final">
+            <strong>📕 期末總複習測驗</strong>
+            <small>15 題全學期綜合檢測 · 建議 15 分鐘</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="exam-setup-section">
+        <label class="exam-label">2. 選擇施測科目範圍</label>
+        <div class="exam-choice-grid" id="exam-scope-choices"></div>
+      </div>
+
+      <div class="exam-setup-section">
+        <label class="exam-label">3. 選擇計時方式</label>
+        <div class="exam-choice-grid two-col" id="exam-timer-choices">
+          <button type="button" class="exam-choice-btn active" data-timed="true">
+            <strong>⏱️ 正式計時模擬</strong>
+            <small>貼近學校月考節奏，交卷統一批改</small>
+          </button>
+          <button type="button" class="exam-choice-btn" data-timed="false">
+            <strong>🌈 輕鬆無時限練習</strong>
+            <small>不倒數壓力，適合低年級細心讀題</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-footer-center" style="margin-top:18px">
+        <button class="jelly-btn pink lg" id="btn-launch-exam">🚀 開始期中／期末進度測驗！</button>
       </div>
     </div>
   </div>

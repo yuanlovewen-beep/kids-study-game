@@ -15,6 +15,10 @@
   let matchingState = null;
   let lastQuizLauncher = null;
 
+  // 期中／期末進度測驗設定與計時器
+  let examSetup = { term: 'midterm', scope: 'all', timed: true };
+  let examTimerInterval = null;
+
   // 護眼倒數計時器
   let eyecareSecondsLeft = 20 * 60;
   let eyecareInterval = null;
@@ -380,6 +384,12 @@
 
     $('#learn-mistakes-count').textContent = `${p.mistakes.length} 題`;
 
+    // 顯示最近一次期中／期末測驗成績
+    const lastExam = Array.isArray(p.examHistory) && p.examHistory.length > 0 ? p.examHistory[0] : null;
+    $('#learn-exam-last').textContent = lastExam
+      ? `上次成績：${lastExam.score} 分（${lastExam.termLabel}）`
+      : '尚未施測';
+
     const mathTopics = QuestionBank.SUBJECTS_META.math.topics[selectedGrade] || [];
     $('#math-gen-desc').textContent = `${selectedGrade} 年級無限動態題庫：${mathTopics.join('、')}（附可愛圖形輔助）`;
 
@@ -503,10 +513,311 @@
     $('#quiz-question-body').classList.remove('hidden');
     $('#quiz-matching-body').classList.add('hidden');
     $('#quiz-result').classList.add('hidden');
+    $('#exam-report-view').classList.add('hidden');
     $('#btn-quiz-speak').classList.remove('hidden');
 
-    renderBattleStrip('idle');
+    const isExam = meta.mode === 'exam';
+    $('#battle-strip').classList.toggle('hidden', isExam);
+    $('#quiz-coins-pill').classList.toggle('hidden', isExam);
+    $('#quiz-timer-badge').classList.toggle('hidden', !isExam);
+
+    if (isExam) {
+      startExamTimer();
+    } else {
+      stopExamTimer();
+      renderBattleStrip('idle');
+    }
     renderCurrentQuestion();
+  }
+
+  // ========================================================================
+  // 期中／期末進度測驗引擎（組卷、倒數計時、統一交卷、星願成績單與弱點診斷）
+  // ========================================================================
+  function stopExamTimer() {
+    if (examTimerInterval) {
+      clearInterval(examTimerInterval);
+      examTimerInterval = null;
+    }
+  }
+
+  function formatMMSS(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = String(Math.floor(s / 60)).padStart(2, '0');
+    const r = String(s % 60).padStart(2, '0');
+    return `${m}:${r}`;
+  }
+
+  function startExamTimer() {
+    stopExamTimer();
+    const badge = $('#quiz-timer-badge');
+    badge.classList.remove('urgent');
+    if (!quizState.meta.timed) {
+      badge.textContent = '🌈 無時限模擬';
+      return;
+    }
+    quizState.remainingSec = quizState.meta.timeLimitSec;
+    badge.textContent = `⏱️ ${formatMMSS(quizState.remainingSec)}`;
+    examTimerInterval = setInterval(() => {
+      if (!quizState || quizState.meta.mode !== 'exam') return stopExamTimer();
+      quizState.remainingSec -= 1;
+      badge.textContent = `⏱️ ${formatMMSS(quizState.remainingSec)}`;
+      badge.classList.toggle('urgent', quizState.remainingSec <= 60);
+      if (quizState.remainingSec <= 0) {
+        stopExamTimer();
+        showToast('⏰ 測驗時間到！已自動交卷批改囉！');
+        finishExamSession();
+      }
+    }, 1000);
+  }
+
+  function openExamSetupModal() {
+    const subjects = QuestionBank.getSubjectsForGrade(selectedGrade);
+    $('#exam-setup-grade-desc').textContent = `目前選擇：國小 ${selectedGrade} 年級（系統會優先納入家長自訂的期中／期末重點題！）`;
+
+    if (examSetup.scope !== 'all' && !subjects.some((s) => s.id === examSetup.scope)) {
+      examSetup.scope = 'all';
+    }
+
+    $$('#exam-term-choices .exam-choice-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.term === examSetup.term);
+    });
+    $$('#exam-timer-choices .exam-choice-btn').forEach((b) => {
+      b.classList.toggle('active', String(b.dataset.timed) === String(examSetup.timed));
+    });
+
+    const scopeChoices = [
+      { id: 'all', label: '🌟 全科綜合大會考', sub: `${selectedGrade}年級全科均衡出題` },
+      ...subjects.map((s) => ({ id: s.id, label: `${s.icon} ${s.name}專項測驗`, sub: `深度檢核${s.name}進度` }))
+    ];
+    $('#exam-scope-choices').innerHTML = scopeChoices.map((sc) => `
+      <button type="button" class="exam-choice-btn ${examSetup.scope === sc.id ? 'active' : ''}" data-scope="${sc.id}">
+        <strong>${sc.label}</strong>
+        <small>${sc.sub}</small>
+      </button>
+    `).join('');
+
+    $('#modal-exam-setup').classList.remove('hidden');
+  }
+
+  function buildExamQuestions(grade, term, scope) {
+    const state = GameStore.getState();
+    const totalCount = term === 'final' ? 15 : 10;
+    const subjects = QuestionBank.getSubjectsForGrade(grade);
+    const chosen = [];
+    const seenPrompts = new Set();
+
+    const addUnique = (q) => {
+      if (!q || seenPrompts.has(q.prompt)) return false;
+      seenPrompts.add(q.prompt);
+      chosen.push(q);
+      return true;
+    };
+
+    const getPoolForSubject = (subId, need) => {
+      const picked = [];
+      // 1. 優先挑選家長標記符合該期中/期末標籤的自訂題
+      const taggedCustom = shuffleArray(state.customQuestions.filter((q) => q.grade === grade && q.subject === subId && q.examTag === term));
+      const otherCustom = shuffleArray(state.customQuestions.filter((q) => q.grade === grade && q.subject === subId && q.examTag !== term));
+
+      for (const q of [...taggedCustom, ...otherCustom]) {
+        if (picked.length < need) picked.push(q);
+      }
+
+      if (subId === 'math') {
+        const genNeed = Math.max(0, need - picked.length);
+        if (genNeed > 0) picked.push(...MathGenerator.generateBatch(grade, genNeed + 3));
+      } else {
+        const sameGrade = shuffleArray(QuestionBank.BUILTIN_QUESTIONS.filter((q) => q.grade === grade && q.subject === subId));
+        const nearGrade = shuffleArray(QuestionBank.BUILTIN_QUESTIONS.filter((q) => q.subject === subId && Math.abs(q.grade - grade) === 1));
+        picked.push(...sameGrade, ...nearGrade);
+      }
+      return picked;
+    };
+
+    if (scope === 'all') {
+      const perSub = Math.ceil(totalCount / subjects.length);
+      const bucketed = subjects.map((s) => getPoolForSubject(s.id, perSub));
+      for (let round = 0; round < perSub + 2 && chosen.length < totalCount; round++) {
+        for (const bucket of bucketed) {
+          if (chosen.length >= totalCount) break;
+          if (bucket[round]) addUnique(bucket[round]);
+        }
+      }
+      // 不足時用動態數學補齊，確保題數完整
+      while (chosen.length < totalCount) {
+        addUnique(MathGenerator.generateOne(grade));
+      }
+      return shuffleArray(chosen).slice(0, totalCount);
+    }
+
+    const singlePool = getPoolForSubject(scope, totalCount);
+    for (const q of singlePool) {
+      if (chosen.length >= totalCount) break;
+      addUnique(q);
+    }
+    while (chosen.length < totalCount) {
+      addUnique(MathGenerator.generateOne(grade));
+    }
+    return chosen.slice(0, totalCount);
+  }
+
+  function startProgressExam(grade, term, scope, timed) {
+    const questions = buildExamQuestions(grade, term, scope);
+    const termLabel = term === 'final' ? '期末總複習測驗' : '期中進度測驗';
+    const scopeLabel = scope === 'all' ? '全科綜合' : `${QuestionBank.SUBJECTS_META[scope]?.name || scope}專項`;
+    const timeLimitSec = (term === 'final' ? 15 : 10) * 60;
+
+    lastQuizLauncher = () => startProgressExam(grade, term, scope, timed);
+    openQuizSession(questions, {
+      mode: 'exam',
+      grade,
+      term,
+      termLabel,
+      scope,
+      scopeLabel,
+      timed,
+      timeLimitSec,
+      startedAt: Date.now(),
+      title: `${grade}年級 ${termLabel}（${scopeLabel}）`
+    });
+    quizState.userAnswers = new Array(questions.length).fill(-1);
+  }
+
+  function finishExamSession() {
+    stopExamTimer();
+    const p = GameStore.getActiveProfile();
+    const meta = quizState.meta;
+    const total = quizState.questions.length;
+    const elapsedSec = Math.max(1, Math.round((Date.now() - meta.startedAt) / 1000));
+
+    let correctCount = 0;
+    const subjectBreakdown = {};
+    const reviewRows = [];
+
+    quizState.questions.forEach((q, idx) => {
+      const chosenIdx = quizState.userAnswers[idx];
+      const isCorrect = chosenIdx === q.answerIndex;
+      if (isCorrect) correctCount += 1;
+
+      if (!subjectBreakdown[q.subject]) subjectBreakdown[q.subject] = { total: 0, correct: 0 };
+      subjectBreakdown[q.subject].total += 1;
+      if (isCorrect) subjectBreakdown[q.subject].correct += 1;
+
+      // 記錄到個人統計與錯題特訓營
+      GameStore.recordAnswer(p, q, isCorrect, false);
+
+      reviewRows.push({
+        num: idx + 1,
+        subjectName: QuestionBank.SUBJECTS_META[q.subject]?.name || q.subject,
+        prompt: q.prompt,
+        chosenText: chosenIdx >= 0 ? q.options[chosenIdx] : '（未作答）',
+        correctText: q.options[q.answerIndex],
+        explanation: q.explanation,
+        isCorrect
+      });
+    });
+
+    const score = Math.round((correctCount / total) * 100);
+    let rankText = '🌱 C 級潛力種子';
+    let coinsGain = 35;
+    let xpGain = 35;
+    let bonusMsg = '';
+
+    if (score >= 90) {
+      rankText = '👑 S 級星願狀元';
+      coinsGain = 110;
+      xpGain = 85;
+      p.gachaTickets += 1;
+      bonusMsg = '🎉 恭喜拿下 90 分以上星願狀元！額外頒發【🎟️ 夢幻扭蛋券 x1】！';
+    } else if (score >= 80) {
+      rankText = '🌟 A 級閃亮優等生';
+      coinsGain = 80;
+      xpGain = 65;
+      p.food += 2;
+      bonusMsg = '🍓 太棒了！80 分以上優等生加碼贈送【🍓 草莓點心 x2】！';
+    } else if (score >= 60) {
+      rankText = '💪 B 級進步小達人';
+      coinsGain = 55;
+      xpGain = 50;
+    }
+
+    p.coins += coinsGain;
+    p.dailyQuests.quizzes += 1;
+    p.stats.quizzesCompleted += 1;
+    if (score === 100) p.stats.perfectRuns += 1;
+    Object.keys(subjectBreakdown).forEach((sk) => {
+      if (!p.dailyQuests.subjectsPlayed.includes(sk)) p.dailyQuests.subjectsPlayed.push(sk);
+    });
+
+    GameStore.addXP(p, xpGain);
+    GameStore.recordExamResult(p, {
+      date: GameStore.todayStr(),
+      grade: meta.grade,
+      term: meta.term,
+      termLabel: meta.termLabel,
+      scopeLabel: meta.scopeLabel,
+      score,
+      correct: correctCount,
+      total,
+      rank: rankText,
+      elapsedSec,
+      subjectBreakdown
+    });
+    GameStore.save();
+
+    // 切換顯示星願成績單
+    $('#quiz-question-body').classList.add('hidden');
+    $('#quiz-matching-body').classList.add('hidden');
+    $('#quiz-result').classList.add('hidden');
+    $('#btn-quiz-speak').classList.add('hidden');
+    $('#quiz-timer-badge').classList.add('hidden');
+    $('#exam-report-view').classList.remove('hidden');
+
+    $('#exam-score-num').textContent = score;
+    $('#exam-rank-badge').textContent = rankText;
+    $('#exam-report-title').textContent = meta.title;
+    $('#exam-report-sub').textContent = `答對 ${correctCount} / ${total} 題 · 用時 ${formatMMSS(elapsedSec)} · 獲得 +${coinsGain} ⭐、+${xpGain} XP`;
+
+    const bonusEl = $('#exam-bonus-strip');
+    if (bonusMsg) {
+      bonusEl.textContent = bonusMsg;
+      bonusEl.classList.remove('hidden');
+    } else {
+      bonusEl.classList.add('hidden');
+    }
+
+    // 各科得分診斷條
+    const weakSubjects = [];
+    $('#exam-subject-bars').innerHTML = Object.entries(subjectBreakdown).map(([subId, st]) => {
+      const m = QuestionBank.SUBJECTS_META[subId] || { icon: '📘', name: subId };
+      const pct = Math.round((st.correct / st.total) * 100);
+      if (pct < 80) weakSubjects.push(m.name);
+      return `
+        <div class="bar-chart-row">
+          <span>${m.icon} ${m.name}</span>
+          <div class="progress-track"><div class="progress-fill ${pct >= 80 ? 'mint-grad' : 'pink-grad'}" style="width:${pct}%"></div></div>
+          <span>${pct}% (${st.correct}/${st.total})</span>
+        </div>
+      `;
+    }).join('');
+
+    $('#exam-advice-text').textContent = weakSubjects.length === 0
+      ? '✨ 萌寵老師總評：各科掌握度都超過 80%，進度非常穩固，準備好迎接學校期中／期末考囉！'
+      : `💡 萌寵老師診斷建議：這次在「${weakSubjects.join('、')}」有幾題小失誤，答錯的題目已幫你收進「錯題特訓營」，點下方按鈕複習一次就能滿分！`;
+
+    $('#exam-review-list').innerHTML = reviewRows.map((row) => `
+      <div class="exam-review-item ${row.isCorrect ? 'ok' : 'bad'}">
+        <strong>${row.isCorrect ? '✅' : '❌'} 第 ${row.num} 題【${row.subjectName}】${row.prompt}</strong>
+        <small>你的作答：<b>${row.chosenText}</b>${row.isCorrect ? '' : ` ｜ 正確答案：<b>${row.correctText}</b>`}</small>
+        <small>💡 解析：${row.explanation || '記起來這個重點下次一定全對！'}</small>
+      </div>
+    `).join('');
+
+    $('#btn-exam-practice-mistakes').classList.toggle('hidden', correctCount === total);
+
+    AudioEngine.levelUp();
+    if (score >= 80) launchConfetti(110);
+    renderTopBar();
   }
 
   function renderBattleStrip(monsterState = 'idle', customTip = null) {
@@ -536,20 +847,28 @@
   function renderCurrentQuestion() {
     const p = GameStore.getActiveProfile();
     const q = quizState.questions[quizState.index];
+    const isExam = quizState.meta.mode === 'exam';
     quizState.answered = false;
 
     $('#quiz-progress-dots').innerHTML = quizState.questions.map((_, i) => {
       let cls = 'q-dot';
-      if (i < quizState.results.length) cls += ' ' + quizState.results[i];
-      else if (i === quizState.index) cls += ' current';
+      if (isExam) {
+        if (i < quizState.index) cls += ' correct';
+        else if (i === quizState.index) cls += ' current';
+      } else {
+        if (i < quizState.results.length) cls += ' ' + quizState.results[i];
+        else if (i === quizState.index) cls += ' current';
+      }
       return `<span class="${cls}"></span>`;
     }).join('');
 
-    $('#quiz-progress-label').textContent = `第 ${quizState.index + 1} / ${quizState.questions.length} 題`;
+    $('#quiz-progress-label').textContent = isExam
+      ? `${quizState.meta.termLabel} · 第 ${quizState.index + 1} / ${quizState.questions.length} 題`
+      : `第 ${quizState.index + 1} / ${quizState.questions.length} 題`;
     $('#quiz-earned-coins').textContent = quizState.earnedCoins;
 
     const comboBadge = $('#quiz-combo-badge');
-    if (quizState.combo >= 2) {
+    if (!isExam && quizState.combo >= 2) {
       comboBadge.textContent = `🔥 ${quizState.combo} 連擊!`;
       comboBadge.classList.remove('hidden');
     } else {
@@ -557,12 +876,14 @@
     }
 
     $('#quiz-pet-svg').innerHTML = PetsCatalog.renderPetSVG(p.activePetId, {
-      mood: quizState.combo >= 2 ? 'cheer' : 'thinking',
+      mood: isExam ? 'cheer' : quizState.combo >= 2 ? 'cheer' : 'thinking',
       equipped: p.equippedAccessories
     });
-    $('#quiz-pet-speech').textContent = quizState.meta.mode === 'mistakes'
-      ? '這是之前的錯題，仔細想想一定會答對！💪'
-      : '慢慢讀題目，也可以點右上角「唸題目」喔 🌟';
+    $('#quiz-pet-speech').textContent = isExam
+      ? '模擬考進行中！細心看題目，全部寫完一起公布星願成績單喔 ✏️'
+      : quizState.meta.mode === 'mistakes'
+        ? '這是之前的錯題，仔細想想一定會答對！💪'
+        : '慢慢讀題目，也可以點右上角「唸題目」喔 🌟';
 
     const subMeta = QuestionBank.SUBJECTS_META[q.subject] || { name: q.subject };
     $('#quiz-subject-tag').textContent = subMeta.name;
@@ -588,12 +909,35 @@
     `).join('');
 
     $('#quiz-feedback').classList.add('hidden');
-    if (quizState.monsterHp > 0) renderBattleStrip('idle');
+    if (!isExam && quizState.monsterHp > 0) renderBattleStrip('idle');
   }
 
   function handleAnswerOption(chosenIdx) {
     if (!quizState || quizState.answered) return;
     quizState.answered = true;
+
+    // 期中／期末正式模擬考模式：不暴雷對錯，記錄作答並自動切下一題，寫完統一交卷批改
+    if (quizState.meta.mode === 'exam') {
+      quizState.userAnswers[quizState.index] = chosenIdx;
+      AudioEngine.click();
+      $$('#quiz-options .option-btn').forEach((btn, idx) => {
+        btn.disabled = true;
+        if (idx === chosenIdx) {
+          btn.style.background = 'var(--sky-100)';
+          btn.style.borderColor = 'var(--sky-400)';
+        }
+      });
+      setTimeout(() => {
+        if (!quizState || quizState.meta.mode !== 'exam') return;
+        if (quizState.index + 1 >= quizState.questions.length) {
+          finishExamSession();
+        } else {
+          quizState.index += 1;
+          renderCurrentQuestion();
+        }
+      }, 240);
+      return;
+    }
 
     const p = GameStore.getActiveProfile();
     const q = quizState.questions[quizState.index];
@@ -760,9 +1104,13 @@
     document.body.style.overflow = 'hidden';
     $('#quiz-question-body').classList.add('hidden');
     $('#quiz-result').classList.add('hidden');
+    $('#exam-report-view').classList.add('hidden');
     $('#quiz-matching-body').classList.remove('hidden');
     $('#btn-quiz-speak').classList.add('hidden');
     $('#quiz-combo-badge').classList.add('hidden');
+    $('#quiz-timer-badge').classList.add('hidden');
+    $('#quiz-coins-pill').classList.remove('hidden');
+    stopExamTimer();
     $('#quiz-earned-coins').textContent = '0';
 
     $('#matching-title').textContent = picked.title;
@@ -1309,6 +1657,14 @@
           `;
         }).join('')}
         <hr class="soft-hr"/>
+        <h4>🎓 期中／期末進度測驗歷次成績單（共 ${(p.examHistory || []).length} 次）</h4>
+        ${(!p.examHistory || p.examHistory.length === 0) ? '<p class="muted-text">尚未進行過期中／期末進度測驗，可到「課程冒險」開始第一次模擬考！</p>' : p.examHistory.slice(0, 8).map((ex) => `
+          <div class="parent-list-item">
+            <span><strong>${ex.grade}年級 ${ex.termLabel}（${ex.scopeLabel}）</strong> <small class="muted-text">(${ex.date} · 用時 ${formatMMSS(ex.elapsedSec || 0)})</small></span>
+            <span class="pill-soft" style="${ex.score >= 90 ? 'background:#fff2c2;color:#a86b00' : ''}">${ex.score} 分 · ${ex.rank}</span>
+          </div>
+        `).join('')}
+        <hr class="soft-hr"/>
         <h4>🕒 近期冒險紀錄</h4>
         ${p.stats.recentLogs.length === 0 ? '<p class="muted-text">尚無答題紀錄，快讓孩子完成第一次複習吧！</p>' : p.stats.recentLogs.slice(0, 8).map((log) => `
           <div class="parent-list-item">
@@ -1367,7 +1723,12 @@
             <option value="social">社會（3-6年級）</option><option value="english">英語</option>
           </select>
           <input type="text" id="cq-unit" placeholder="單元名稱（例：期中考複習）" value="考前重點" />
-          <input type="text" id="cq-explain" placeholder="解答小提示（選填）" />
+          <select id="cq-exam-tag">
+            <option value="normal">歸類：平時練習題</option>
+            <option value="midterm">歸類：📘 期中考優先出題</option>
+            <option value="final">歸類：📕 期末考優先出題</option>
+          </select>
+          <input type="text" id="cq-explain" class="full" placeholder="解答小提示（選填）" />
           <input type="text" id="cq-prompt" class="full" placeholder="輸入題目內容..." required />
           <input type="text" id="cq-opt0" placeholder="✅ 正確答案" required />
           <input type="text" id="cq-opt1" placeholder="錯誤選項 2" required />
@@ -1378,7 +1739,7 @@
 
         <hr class="soft-hr"/>
         <h4>📥 批次匯入 CSV 題庫</h4>
-        <p class="muted-text" style="margin-bottom:8px">每行格式：<code>年級,科目,單元,題目,正確答案,錯項2,錯項3,錯項4,解析</code><br/>範例：<code>3,國語,成語,比喻畫畫逼真？,栩栩如生,畫蛇添足,井底之蛙,守株待兔,栩栩如生代表非常生動！</code></p>
+        <p class="muted-text" style="margin-bottom:8px">每行格式：<code>年級,科目,單元,題目,正確答案,錯項2,錯項3,錯項4,解析,期中或期末(選填)</code><br/>範例：<code>3,國語,成語,比喻畫畫逼真？,栩栩如生,畫蛇添足,井底之蛙,守株待兔,栩栩如生代表非常生動！,期中</code></p>
         <textarea id="csv-import-box" rows="3" style="width:100%" placeholder="直接貼上多行 CSV 題目內容..."></textarea>
         <div style="margin-top:8px"><button class="jelly-btn sky sm" id="btn-run-csv-import">📥 立即匯入 CSV 題目</button></div>
 
@@ -1589,10 +1950,60 @@
     $('#btn-start-math-gen').addEventListener('click', () => startMathEndlessQuiz(selectedGrade));
     $('#btn-start-matching').addEventListener('click', () => startMatchingGame(selectedGrade));
 
+    // 期中／期末進度測驗彈窗與成績單互動
+    $('#btn-open-exam-setup').addEventListener('click', () => { AudioEngine.click(); openExamSetupModal(); });
+
+    $('#exam-term-choices').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-term]');
+      if (!btn) return;
+      examSetup.term = btn.dataset.term;
+      AudioEngine.click();
+      $$('#exam-term-choices .exam-choice-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+
+    $('#exam-scope-choices').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-scope]');
+      if (!btn) return;
+      examSetup.scope = btn.dataset.scope;
+      AudioEngine.click();
+      $$('#exam-scope-choices .exam-choice-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+
+    $('#exam-timer-choices').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-timed]');
+      if (!btn) return;
+      examSetup.timed = btn.dataset.timed === 'true';
+      AudioEngine.click();
+      $$('#exam-timer-choices .exam-choice-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+
+    $('#btn-launch-exam').addEventListener('click', () => {
+      $('#modal-exam-setup').classList.add('hidden');
+      startProgressExam(selectedGrade, examSetup.term, examSetup.scope, examSetup.timed);
+    });
+
+    $('#btn-exam-practice-mistakes').addEventListener('click', () => {
+      $('#exam-report-view').classList.add('hidden');
+      startMistakeQuiz();
+    });
+    $('#btn-exam-retry').addEventListener('click', () => {
+      if (lastQuizLauncher) lastQuizLauncher();
+    });
+    $('#btn-exam-back-home').addEventListener('click', () => {
+      stopExamTimer();
+      $('#quiz-overlay').classList.add('hidden');
+      $('#exam-report-view').classList.add('hidden');
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+      switchTab('home');
+    });
+
     // 答題舞台互動
     $('#btn-quiz-exit').addEventListener('click', () => {
+      stopExamTimer();
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       $('#quiz-overlay').classList.add('hidden');
+      $('#exam-report-view').classList.add('hidden');
       document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
       renderTopBar();
@@ -2011,13 +2422,14 @@
         const grade = Number($('#cq-grade').value);
         const subject = $('#cq-subject').value;
         const unit = $('#cq-unit').value.trim() || '家長重點題';
+        const examTag = $('#cq-exam-tag') ? $('#cq-exam-tag').value : 'normal';
         const prompt = $('#cq-prompt').value.trim();
         const opts = [$('#cq-opt0').value.trim(), $('#cq-opt1').value.trim(), $('#cq-opt2').value.trim(), $('#cq-opt3').value.trim()].filter(Boolean);
         const explanation = $('#cq-explain').value.trim() || `正確答案是「${opts[0]}」！`;
         if (!prompt || opts.length < 2) return;
         state.customQuestions.unshift({
           id: 'custom_' + Date.now(),
-          grade, subject, unit, prompt, options: opts, answerIndex: 0, explanation
+          grade, subject, unit, examTag, prompt, options: opts, answerIndex: 0, explanation
         });
         GameStore.save();
         AudioEngine.coin();

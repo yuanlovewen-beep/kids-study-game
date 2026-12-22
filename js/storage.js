@@ -32,7 +32,8 @@
     { id: 'fashion_star', icon: '🎀', name: '粉彩換裝達人', desc: '收集 5 件以上萌寵飾品或小屋佈置', check: (p) => (p.ownedAccessories.length + p.ownedRoomItems.length) >= 5 },
     { id: 'mistake_healer', icon: '🩹', name: '錯題克服王', desc: '在錯題特訓營成功修正 3 題錯題', check: (p) => p.stats.mistakesFixed >= 3 },
     { id: 'gacha_lucky', icon: '🎡', name: '夢幻扭蛋幸運星', desc: '轉動 1 次以上夢幻扭蛋機', check: (p) => p.stats.gachaCount >= 1 },
-    { id: 'scholar_50', icon: '🎓', name: '星願小博士', desc: '累積答對 50 題各科題目', check: (p) => p.stats.totalCorrect >= 50 }
+    { id: 'scholar_50', icon: '🎓', name: '星願小博士', desc: '累積答對 50 題各科題目', check: (p) => p.stats.totalCorrect >= 50 },
+    { id: 'exam_ace', icon: '🏆', name: '期中期末小狀元', desc: '在期中或期末進度測驗拿下 90 分以上', check: (p) => Array.isArray(p.examHistory) && p.examHistory.some((e) => e.score >= 90) }
   ];
 
   const DEFAULT_COUPONS = [
@@ -120,6 +121,7 @@
       weekly: createWeeklyObj(),
       mistakes: [],
       redeemedCoupons: [],
+      examHistory: [], // 期中／期末歷次模擬考成績紀錄
       stats: {
         totalAnswered: 0,
         totalCorrect: 0,
@@ -169,6 +171,7 @@
       };
     }
     if (typeof p.stats.monstersDefeated !== 'number') p.stats.monstersDefeated = 0;
+    if (!Array.isArray(p.examHistory)) p.examHistory = [];
   }
 
   function load() {
@@ -399,6 +402,13 @@
     save();
   }
 
+  function recordExamResult(profile, examEntry) {
+    if (!Array.isArray(profile.examHistory)) profile.examHistory = [];
+    profile.examHistory.unshift(examEntry);
+    if (profile.examHistory.length > 30) profile.examHistory.pop();
+    save();
+  }
+
   function recordAnswer(profile, question, isCorrect, isMistakeMode) {
     profile.stats.totalAnswered += 1;
     const sub = question.subject || 'other';
@@ -475,6 +485,12 @@
       const prompt = cols[3];
       const opts = [cols[4], cols[5], cols[6], cols[7]].filter(Boolean);
       const explanation = cols[8] || `正確答案是「${cols[4]}」喔！`;
+      const rawTag = (cols[9] || '').trim();
+      const examTag = rawTag.includes('期中') || rawTag === 'midterm'
+        ? 'midterm'
+        : rawTag.includes('期末') || rawTag === 'final'
+          ? 'final'
+          : 'normal';
       if (!prompt || opts.length < 2) return;
 
       state.customQuestions.unshift({
@@ -482,6 +498,7 @@
         grade,
         subject,
         unit,
+        examTag,
         prompt,
         options: opts,
         answerIndex: 0,
@@ -515,6 +532,7 @@
     claimWeeklyChest,
     rollSurpriseDrop,
     setWishGoal,
+    recordExamResult,
     recordAnswer,
     exportBackupJSON,
     importBackupJSON,

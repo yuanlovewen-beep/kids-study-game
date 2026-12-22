@@ -1795,6 +1795,197 @@ input:focus, select:focus, textarea:focus { border-color: var(--pink-400); }
 .surprise-drop-box small { color: var(--ink-soft); font-size: 0.84rem; }
 
 /* ==========================================================================
+   期中／期末星願進度測驗與星願成績單樣式
+   ========================================================================== */
+.exam-hero-banner {
+  background: linear-gradient(135deg, #fff5cc 0%, #ffe6f3 52%, #e6f4ff 100%);
+  border: 3px solid #ffd266;
+  border-radius: 26px;
+  padding: 18px 22px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  box-shadow: 0 10px 26px rgba(245, 185, 34, 0.22);
+}
+.exam-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1;
+  min-width: 240px;
+}
+.exam-hero-ico {
+  font-size: 2.8rem;
+  flex-shrink: 0;
+  animation: wiggle 2.6s ease-in-out infinite;
+}
+.exam-hero-left h3 {
+  margin: 0 0 4px;
+  font-size: 1.18rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.exam-setup-section {
+  margin-top: 14px;
+}
+.exam-label {
+  display: block;
+  font-weight: 900;
+  font-size: 0.96rem;
+  margin-bottom: 8px;
+  color: #b54280;
+}
+.exam-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.exam-choice-grid.two-col {
+  grid-template-columns: repeat(2, 1fr);
+}
+.exam-choice-btn {
+  border: 2px solid var(--border-soft);
+  background: #fffafd;
+  border-radius: 18px;
+  padding: 12px 14px;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  color: var(--ink);
+  transition: all 0.15s;
+}
+.exam-choice-btn strong { display: block; font-size: 0.96rem; }
+.exam-choice-btn small { display: block; color: var(--ink-soft); font-size: 0.78rem; margin-top: 3px; }
+.exam-choice-btn:hover { border-color: var(--pink-400); }
+.exam-choice-btn.active {
+  background: linear-gradient(135deg, #ffe7f3, #fff6d9);
+  border-color: var(--pink-500);
+  box-shadow: 0 4px 12px rgba(242, 92, 162, 0.2);
+}
+
+.exam-timer-badge {
+  background: #fff3d6;
+  border: 2px solid #ffd166;
+  color: #b56500;
+  font-family: var(--font-num);
+  font-weight: 900;
+  font-size: 0.92rem;
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+.exam-timer-badge.urgent {
+  background: #ffe3e8;
+  border-color: #ff5c7c;
+  color: #c92649;
+  animation: pulseDot 1s infinite;
+}
+
+.exam-report-view {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 28px;
+}
+.exam-report-card {
+  background: #fff;
+  border: 3px solid #ffd5ea;
+  border-radius: 30px;
+  padding: 24px;
+  width: 100%;
+  max-width: 780px;
+  box-shadow: var(--shadow-card);
+  animation: popIn 0.3s ease;
+}
+.exam-report-top {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.exam-score-circle {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ff96ca, #ffd24c);
+  color: #fff;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  padding-top: 28px;
+  box-shadow: 0 8px 20px rgba(242, 92, 162, 0.3);
+  flex-shrink: 0;
+}
+.exam-score-circle strong {
+  font-family: var(--font-num);
+  font-size: 2.6rem;
+  line-height: 1;
+}
+.exam-score-circle span { font-size: 1rem; font-weight: 900; margin-left: 2px; }
+.exam-grade-meta { flex: 1; min-width: 220px; }
+.exam-grade-meta h2 { margin: 6px 0 4px; font-size: 1.32rem; }
+.exam-rank-badge {
+  display: inline-block;
+  background: linear-gradient(135deg, #ffe270, #ffb3d7);
+  color: #6b314f;
+  font-weight: 900;
+  font-size: 0.9rem;
+  padding: 4px 14px;
+  border-radius: 999px;
+}
+.exam-bonus-strip {
+  background: linear-gradient(135deg, #fff5cc, #ffe7f6);
+  border: 2px dashed #ff8ec6;
+  border-radius: 18px;
+  padding: 12px 16px;
+  font-weight: 900;
+  color: #c9367f;
+  margin-bottom: 16px;
+}
+.exam-breakdown-box, .exam-review-box {
+  background: #fff9fd;
+  border: 2px solid var(--border-soft);
+  border-radius: 20px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+.exam-breakdown-box h4, .exam-review-box h4 { margin: 0 0 10px; }
+.exam-advice {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--sky-100);
+  color: #2161a3;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.exam-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+.exam-review-item {
+  border-radius: 14px;
+  padding: 10px 12px;
+  border: 2px solid var(--border-soft);
+  background: #fff;
+  font-size: 0.88rem;
+}
+.exam-review-item.ok { border-color: var(--mint-200); background: #f5fef9; }
+.exam-review-item.bad { border-color: #ffc2cf; background: #fff5f7; }
+.exam-review-item strong { display: block; margin-bottom: 4px; }
+.exam-review-item small { display: block; color: var(--ink-soft); line-height: 1.45; }
+
+/* ==========================================================================
    響應式設計（平板與手機最佳化）
    ========================================================================== */
 @media (max-width: 920px) {
